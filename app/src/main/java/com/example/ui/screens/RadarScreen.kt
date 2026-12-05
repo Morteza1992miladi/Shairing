@@ -4,6 +4,7 @@ import android.Manifest
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
@@ -32,8 +33,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Smartphone
@@ -48,6 +51,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +62,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,6 +91,7 @@ import com.example.model.SelectedFileItem
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
 import com.example.ui.components.AnimatedSonarRadar
+import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.LtrMetricText
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
@@ -110,6 +116,9 @@ fun RadarScreen(
     onConnectPeer: (DiscoveredPeer) -> Unit,
     onConnectManualIp: (String) -> Unit,
     onAddUris: (List<Uri>) -> Unit,
+    onAddAndSendUris: (List<Uri>) -> Unit,
+    onRemoveQueuedFile: (String) -> Unit,
+    onClearQueue: () -> Unit,
     onSendQueuedNow: () -> Unit,
     onCancelTransfer: () -> Unit,
     onResetCompleted: () -> Unit,
@@ -133,6 +142,18 @@ fun RadarScreen(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) onAddUris(uris)
+    }
+
+    val addAndSendMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) onAddAndSendUris(uris)
+    }
+
+    val addAndSendFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) onAddAndSendUris(uris)
     }
 
     val requiredWifiPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -250,6 +271,8 @@ fun RadarScreen(
                     ConnectionPhase.COMPLETED -> {
                         TransferCompletedCard(
                             progress = progress,
+                            canSendMore = role == TransferRole.SENDER || progress.isSending,
+                            onSendMoreFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) },
                             onDone = onResetCompleted,
                             onOpenHistory = onGoToHistory
                         )
@@ -281,6 +304,23 @@ fun RadarScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // Dynamic Queue & File Picker during active sending (ShareIt-style continuous queueing)
+        if (phase == ConnectionPhase.TRANSFERRING && (progress.isSending || role == TransferRole.SENDER)) {
+            item {
+                ActiveTransferQueueCard(
+                    queuedFiles = queuedFiles,
+                    onPickMedia = {
+                        addAndSendMediaLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    },
+                    onPickFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) },
+                    onRemoveFile = onRemoveQueuedFile,
+                    onClearQueue = onClearQueue
+                )
             }
         }
 
@@ -705,6 +745,17 @@ private fun ConnectedReadyCard(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.radar_send_now, queuedFiles.size))
                 }
+                OutlinedButton(
+                    onClick = onPickFiles,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("connected_add_more_files_button")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.transfer_send_more_btn))
+                }
             } else {
                 Text(
                     text = stringResource(R.string.radar_pick_files_first),
@@ -984,8 +1035,151 @@ private fun LiveTransferCard(
 }
 
 @Composable
+private fun ActiveTransferQueueCard(
+    queuedFiles: List<SelectedFileItem>,
+    onPickMedia: () -> Unit,
+    onPickFiles: () -> Unit,
+    onRemoveFile: (String) -> Unit,
+    onClearQueue: () -> Unit
+) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("active_transfer_queue_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.transfer_add_more_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.transfer_add_more_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (queuedFiles.isNotEmpty()) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ElectricCyan.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "${queuedFiles.size}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ElectricCyan,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onPickMedia,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("transfer_add_media_button")
+                ) {
+                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.home_pick_media), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Button(
+                    onClick = onPickFiles,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("transfer_add_files_button")
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.home_pick_any), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            if (queuedFiles.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.transfer_next_queue_title, queuedFiles.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = onClearQueue) {
+                        Text(stringResource(R.string.home_queue_clear), color = CoralAlert)
+                    }
+                }
+
+                queuedFiles.forEach { file ->
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CategoryIconBadge(category = file.category, size = 36.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = file.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                LtrMetricText(
+                                    text = FileStorageHelper.formatBytes(file.sizeBytes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = { onRemoveFile(file.id) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.home_queue_clear),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TransferCompletedCard(
     progress: TransferProgressState,
+    canSendMore: Boolean,
+    onSendMoreFiles: () -> Unit,
     onDone: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
@@ -1053,6 +1247,19 @@ private fun TransferCompletedCard(
                     )
                 }
             }
+            if (canSendMore) {
+                Button(
+                    onClick = onSendMoreFiles,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("transfer_send_more_button")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.transfer_send_more_btn))
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1065,7 +1272,7 @@ private fun TransferCompletedCard(
                 ) {
                     Text(stringResource(R.string.nav_history))
                 }
-                Button(
+                OutlinedButton(
                     onClick = onDone,
                     modifier = Modifier
                         .weight(1f)

@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppPreferencesRepository
 import com.example.data.FileStorageHelper
 import com.example.model.FileCategory
+import com.example.model.SelectedFileItem
+import com.example.transfer.TransferCoordinator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,5 +74,41 @@ class ExampleRobolectricTest {
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(uri1, uri2))
         }
         assertEquals(listOf(uri1, uri2), FileStorageHelper.extractSharedUris(context, multiIntent))
+    }
+
+    @Test
+    fun `coordinator enqueueFiles supports adding, deduplicating, and removing items`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val coordinator = TransferCoordinator(context, AppPreferencesRepository(context))
+        try {
+            val item1 = SelectedFileItem(
+                id = "1",
+                uri = Uri.parse("content://test/1"),
+                name = "clip1.mp4",
+                sizeBytes = 1024L,
+                mimeType = "video/mp4",
+                category = FileCategory.VIDEO
+            )
+            val item2 = SelectedFileItem(
+                id = "2",
+                uri = Uri.parse("content://test/2"),
+                name = "photo.jpg",
+                sizeBytes = 512L,
+                mimeType = "image/jpeg",
+                category = FileCategory.IMAGE
+            )
+
+            coordinator.enqueueFiles(listOf(item1))
+            coordinator.enqueueFiles(listOf(item1, item2))
+            assertEquals(listOf(item1, item2), coordinator.queuedFiles.value)
+
+            coordinator.removeQueuedFile("1")
+            assertEquals(listOf(item2), coordinator.queuedFiles.value)
+
+            coordinator.clearQueuedFiles()
+            assertTrue(coordinator.queuedFiles.value.isEmpty())
+        } finally {
+            coordinator.release()
+        }
     }
 }

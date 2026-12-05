@@ -70,6 +70,10 @@
     <string name="transfer_done_btn">بسیار خب</string>
     <string name="transfer_turbo_badge">حالت توربو (%1$d کانال موازی)</string>
     <string name="transfer_band_5ghz">باند پرسرعت 5GHz</string>
+    <string name="transfer_add_more_title">افزودن فایل در حین ارسال</string>
+    <string name="transfer_add_more_subtitle">فایل‌های جدید بلافاصله پس از اتمام ارسال فعلی، خودکار فرستاده می‌شوند</string>
+    <string name="transfer_next_queue_title">در صف ارسال بعدی (%1$d فایل)</string>
+    <string name="transfer_send_more_btn">ارسال فایل دیگر</string>
 
     <!-- History & Received Files -->
     <string name="history_title">فایل‌ها و تاریخچه</string>

@@ -50,24 +50,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val is5GhzSupported: StateFlow<Boolean> = coordinator.wifiDirectManager.is5GhzSupported
     val activeLanesCount: StateFlow<Int> = coordinator.activeLanesCount
 
-    private val _queuedFiles = MutableStateFlow<List<SelectedFileItem>>(emptyList())
-    val queuedFiles: StateFlow<List<SelectedFileItem>> = _queuedFiles.asStateFlow()
+    val queuedFiles: StateFlow<List<SelectedFileItem>> = coordinator.queuedFiles
 
     private val _shareRadarSignal = MutableStateFlow(0)
     val shareRadarSignal: StateFlow<Int> = _shareRadarSignal.asStateFlow()
 
     private val _hasWifiPermission = MutableStateFlow(coordinator.hasWifiPermission())
     val hasWifiPermission: StateFlow<Boolean> = _hasWifiPermission.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            coordinator.phase.collect { currentPhase ->
-                if (currentPhase == ConnectionPhase.COMPLETED && coordinator.progress.value.isSending) {
-                    _queuedFiles.value = emptyList()
-                }
-            }
-        }
-    }
 
     fun refreshPermissionState() {
         _hasWifiPermission.value = coordinator.hasWifiPermission()
@@ -76,7 +65,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addPickedUris(uris: List<Uri>) {
+    fun addPickedUris(uris: List<Uri>, autoSendIfConnected: Boolean = false) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val resolved = withContext(Dispatchers.IO) {
@@ -85,9 +74,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (resolved.isNotEmpty()) {
-                val existingUris = _queuedFiles.value.map { it.uri }.toSet()
-                val uniqueNew = resolved.filterNot { it.uri in existingUris }
-                _queuedFiles.value = _queuedFiles.value + uniqueNew
+                coordinator.enqueueFiles(resolved)
+                if (autoSendIfConnected && coordinator.isConnected()) {
+                    coordinator.setRoleAndActivate(TransferRole.SENDER)
+                }
             }
         }
     }
@@ -108,26 +98,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (resolved.isNotEmpty()) {
-                val existingUris = _queuedFiles.value.map { it.uri }.toSet()
-                val uniqueNew = resolved.filterNot { it.uri in existingUris }
-                val updatedQueue = _queuedFiles.value + uniqueNew
-                _queuedFiles.value = updatedQueue
+                coordinator.enqueueFiles(resolved)
                 _shareRadarSignal.value += 1
-                coordinator.setRoleAndActivate(TransferRole.SENDER, updatedQueue)
+                coordinator.setRoleAndActivate(TransferRole.SENDER)
             }
         }
     }
 
     fun removeQueuedFile(id: String) {
-        _queuedFiles.value = _queuedFiles.value.filterNot { it.id == id }
+        coordinator.removeQueuedFile(id)
     }
 
     fun clearQueue() {
-        _queuedFiles.value = emptyList()
+        coordinator.clearQueuedFiles()
     }
 
     fun prepareSendMode() {
-        coordinator.setRoleAndActivate(TransferRole.SENDER, _queuedFiles.value)
+        coordinator.setRoleAndActivate(TransferRole.SENDER)
     }
 
     fun prepareReceiveMode() {
@@ -140,15 +127,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun connectToPeer(peer: DiscoveredPeer) {
-        coordinator.connectToPeer(peer, _queuedFiles.value)
+        coordinator.connectToPeer(peer)
     }
 
     fun connectByManualIp(ip: String) {
-        coordinator.connectByManualIp(ipAddress = ip, queuedFiles = _queuedFiles.value)
+        coordinator.connectByManualIp(ipAddress = ip)
     }
 
     fun sendQueuedNow() {
-        coordinator.sendQueuedFiles(_queuedFiles.value)
+        coordinator.sendQueuedFiles()
     }
 
     fun cancelTransfer() {

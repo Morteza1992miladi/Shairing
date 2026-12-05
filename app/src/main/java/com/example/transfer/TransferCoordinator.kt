@@ -84,7 +84,9 @@ class TransferCoordinator(
     private var transferJob: Job? = null
     private var p2pWatcherJob: Job? = null
     private val cancelFlag = AtomicBoolean(false)
-    private var pendingSendFiles: List<SelectedFileItem> = emptyList()
+    private val queueLock = Any()
+    private val _queuedFiles = MutableStateFlow<List<SelectedFileItem>>(emptyList())
+    val queuedFiles: StateFlow<List<SelectedFileItem>> = _queuedFiles.asStateFlow()
 
     init {
         wifiDirectManager.initialize()
@@ -95,14 +97,46 @@ class TransferCoordinator(
 
     fun hasWifiPermission(): Boolean = wifiDirectManager.hasRequiredPermission()
 
-    fun setRoleAndActivate(newRole: TransferRole, queuedFiles: List<SelectedFileItem> = emptyList()) {
-        pendingSendFiles = queuedFiles
+    fun isConnected(): Boolean = activeControlSocket?.let { it.isConnected && !it.isClosed } == true
+
+    fun enqueueFiles(newFiles: List<SelectedFileItem>) {
+        if (newFiles.isEmpty()) return
+        synchronized(queueLock) {
+            val existingUris = _queuedFiles.value.map { it.uri }.toSet()
+            val uniqueNew = newFiles.filterNot { it.uri in existingUris }
+            if (uniqueNew.isNotEmpty()) {
+                _queuedFiles.value = _queuedFiles.value + uniqueNew
+            }
+        }
+    }
+
+    fun removeQueuedFile(id: String) {
+        synchronized(queueLock) {
+            _queuedFiles.value = _queuedFiles.value.filterNot { it.id == id }
+        }
+    }
+
+    fun clearQueuedFiles() {
+        synchronized(queueLock) {
+            _queuedFiles.value = emptyList()
+        }
+    }
+
+    private fun dequeueAllQueuedFilesUnlocked(): List<SelectedFileItem> {
+        val current = _queuedFiles.value
+        if (current.isNotEmpty()) {
+            _queuedFiles.value = emptyList()
+        }
+        return current
+    }
+
+    fun setRoleAndActivate(newRole: TransferRole) {
         _role.value = newRole
         _statusError.value = null
 
-        if (activeControlSocket?.let { it.isConnected && !it.isClosed } == true) {
-            if (newRole == TransferRole.SENDER && queuedFiles.isNotEmpty()) {
-                sendQueuedFiles(queuedFiles)
+        if (isConnected()) {
+            if (newRole == TransferRole.SENDER && _queuedFiles.value.isNotEmpty()) {
+                sendQueuedFiles()
             }
             return
         }
@@ -147,8 +181,7 @@ class TransferCoordinator(
         }
     }
 
-    fun connectToPeer(peer: DiscoveredPeer, queuedFiles: List<SelectedFileItem>) {
-        pendingSendFiles = queuedFiles
+    fun connectToPeer(peer: DiscoveredPeer) {
         _statusError.value = null
         _phase.value = ConnectionPhase.CONNECTING
 
@@ -169,87 +202,114 @@ class TransferCoordinator(
         }
     }
 
-    fun connectByManualIp(ipAddress: String, port: Int = TransferProtocol.PORT_LAN, queuedFiles: List<SelectedFileItem>) {
+    fun connectByManualIp(ipAddress: String, port: Int = TransferProtocol.PORT_LAN) {
         val cleanIp = ipAddress.trim()
         if (cleanIp.isEmpty()) return
-        pendingSendFiles = queuedFiles
         _statusError.value = null
         _phase.value = ConnectionPhase.CONNECTING
         connectTcpSocket(cleanIp, port)
     }
 
-    fun sendQueuedFiles(files: List<SelectedFileItem>) {
-        if (files.isEmpty()) return
-        pendingSendFiles = files
+    fun sendQueuedFiles(explicitFiles: List<SelectedFileItem> = emptyList()) {
+        if (explicitFiles.isNotEmpty()) {
+            enqueueFiles(explicitFiles)
+        }
         val controlSocket = activeControlSocket
         if (controlSocket == null || controlSocket.isClosed || !controlSocket.isConnected) {
             _statusError.value = "ابتدا به گوشی مقابل متصل شوید"
             return
         }
-        if (transferJob?.isActive == true) return
+        if (_phase.value == ConnectionPhase.TRANSFERRING && !_progress.value.isSending) {
+            // Receiving is in progress; keep newly picked files in _queuedFiles until ready
+            return
+        }
 
-        cancelFlag.set(false)
-        transferJob = scope.launch {
-            val myName = prefsRepo.deviceNickname.first()
-            val peer = _connectedPeerName.value ?: "گوشی مقابل"
-            _phase.value = ConnectionPhase.TRANSFERRING
-            powerLock.acquire()
-            var lastNotifTime = 0L
+        synchronized(queueLock) {
+            if (transferJob?.isActive == true) {
+                return
+            }
+            if (_queuedFiles.value.isEmpty()) return
 
-            try {
-                // Wait briefly (up to 250ms) for parallel worker lanes if just connected
-                var waitTries = 0
-                while (workerSockets.size < TransferProtocol.MAX_PARALLEL_LANES - 1 && waitTries < 5) {
-                    delay(50)
-                    waitTries++
-                }
+            cancelFlag.set(false)
+            transferJob = scope.launch {
+                val myName = prefsRepo.deviceNickname.first()
+                val peer = _connectedPeerName.value ?: "گوشی مقابل"
+                _phase.value = ConnectionPhase.TRANSFERRING
+                powerLock.acquire()
+                var lastNotifTime = 0L
 
-                val allLanes = buildList {
-                    add(controlSocket)
-                    addAll(workerSockets.filter { !it.isClosed && it.isConnected })
-                }
-                _activeLanesCount.value = allLanes.size
-
-                TransferProtocol.sendBatchParallel(
-                    context = context,
-                    controlSocket = controlSocket,
-                    allLanes = allLanes,
-                    senderName = myName,
-                    peerName = peer,
-                    files = files,
-                    cancelFlag = cancelFlag,
-                    onProgress = { state ->
-                        _progress.value = state
-                        val now = System.currentTimeMillis()
-                        if (now - lastNotifTime > 500L) {
-                            lastNotifTime = now
-                            TransferForegroundService.startOrUpdate(
-                                context = context,
-                                isSending = true,
-                                fileName = state.currentFileName,
-                                progressPercent = (state.overallProgress * 100).toInt(),
-                                speedBytesPerSec = state.speedBytesPerSec
-                            )
-                        }
-                    },
-                    onFileSent = { record ->
-                        prefsRepo.addHistoryRecords(listOf(record))
+                try {
+                    // Wait briefly (up to 250ms) for parallel worker lanes if just connected
+                    var waitTries = 0
+                    while (workerSockets.size < TransferProtocol.MAX_PARALLEL_LANES - 1 && waitTries < 5) {
+                        delay(50)
+                        waitTries++
                     }
-                )
-                TransferForegroundService.stop(context)
-                _phase.value = ConnectionPhase.COMPLETED
-                pendingSendFiles = emptyList()
-            } catch (e: TransferCancelledException) {
-                TransferForegroundService.stop(context)
-                _statusError.value = e.message
-                _phase.value = ConnectionPhase.CONNECTED
-            } catch (e: Exception) {
-                TransferForegroundService.stop(context)
-                _statusError.value = e.message ?: "خطا در ارسال فایل‌ها"
-                _phase.value = ConnectionPhase.ERROR
-                closeActiveSockets()
-            } finally {
-                powerLock.release()
+
+                    while (true) {
+                        val batch = synchronized(queueLock) { dequeueAllQueuedFilesUnlocked() }
+                        if (batch.isEmpty()) {
+                            var hasMore = false
+                            synchronized(queueLock) {
+                                if (_queuedFiles.value.isEmpty()) {
+                                    TransferForegroundService.stop(context)
+                                    _phase.value = ConnectionPhase.COMPLETED
+                                    transferJob = null
+                                } else {
+                                    hasMore = true
+                                }
+                            }
+                            if (!hasMore) break else continue
+                        }
+
+                        val allLanes = buildList {
+                            add(controlSocket)
+                            addAll(workerSockets.filter { !it.isClosed && it.isConnected })
+                        }
+                        _activeLanesCount.value = allLanes.size
+
+                        TransferProtocol.sendBatchParallel(
+                            context = context,
+                            controlSocket = controlSocket,
+                            allLanes = allLanes,
+                            senderName = myName,
+                            peerName = peer,
+                            files = batch,
+                            cancelFlag = cancelFlag,
+                            onProgress = { state ->
+                                _progress.value = state
+                                val now = System.currentTimeMillis()
+                                if (now - lastNotifTime > 500L) {
+                                    lastNotifTime = now
+                                    TransferForegroundService.startOrUpdate(
+                                        context = context,
+                                        isSending = true,
+                                        fileName = state.currentFileName,
+                                        progressPercent = (state.overallProgress * 100).toInt(),
+                                        speedBytesPerSec = state.speedBytesPerSec
+                                    )
+                                }
+                            },
+                            onFileSent = { record ->
+                                prefsRepo.addHistoryRecords(listOf(record))
+                            }
+                        )
+                    }
+                } catch (e: TransferCancelledException) {
+                    TransferForegroundService.stop(context)
+                    _statusError.value = e.message
+                    _phase.value = ConnectionPhase.CONNECTED
+                } catch (e: Exception) {
+                    TransferForegroundService.stop(context)
+                    _statusError.value = e.message ?: "خطا در ارسال فایل‌ها"
+                    _phase.value = ConnectionPhase.ERROR
+                    closeActiveSockets()
+                } finally {
+                    synchronized(queueLock) {
+                        transferJob = null
+                    }
+                    powerLock.release()
+                }
             }
         }
     }
@@ -561,8 +621,8 @@ class TransferCoordinator(
         sessionJob?.cancel()
         sessionJob = scope.launch {
             try {
-                if (_role.value == TransferRole.SENDER && pendingSendFiles.isNotEmpty()) {
-                    sendQueuedFiles(pendingSendFiles)
+                if (_role.value == TransferRole.SENDER && _queuedFiles.value.isNotEmpty()) {
+                    sendQueuedFiles()
                 }
                 receiveCoordinator.runSocketReceiveLoop(socket, isControlLane = true)
             } catch (e: TransferCancelledException) {

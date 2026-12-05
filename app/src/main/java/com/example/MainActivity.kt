@@ -265,6 +265,11 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             onConnectPeer = viewModel::connectToPeer,
                             onConnectManualIp = viewModel::connectByManualIp,
                             onAddUris = viewModel::addPickedUris,
+                            onAddAndSendUris = { uris ->
+                                viewModel.addPickedUris(uris, autoSendIfConnected = true)
+                            },
+                            onRemoveQueuedFile = viewModel::removeQueuedFile,
+                            onClearQueue = viewModel::clearQueue,
                             onSendQueuedNow = viewModel::sendQueuedNow,
                             onCancelTransfer = viewModel::cancelTransfer,
                             onResetCompleted = viewModel::resetCompleted,
