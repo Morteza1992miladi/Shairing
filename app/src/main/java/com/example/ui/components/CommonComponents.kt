@@ -1,5 +1,13 @@
 package com.example.ui.components
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.util.LruCache
+import android.util.Size
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -7,10 +15,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
@@ -19,13 +29,18 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,14 +48,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.model.FileCategory
 import com.example.ui.theme.AmberWarm
 import com.example.ui.theme.CoralAlert
@@ -48,8 +67,114 @@ import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
 import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.UltravioletAccent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
+
+private object ThumbnailCache {
+    private const val MAX_MEMORY_KB = 12 * 1024 // 12 MB cap
+
+    private val cache = object : LruCache<String, Bitmap>(MAX_MEMORY_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return (value.allocationByteCount / 1024).coerceAtLeast(1)
+        }
+    }
+
+    fun get(key: String): Bitmap? = synchronized(cache) { cache.get(key) }
+
+    fun put(key: String, bitmap: Bitmap) {
+        synchronized(cache) {
+            if (cache.get(key) == null) {
+                cache.put(key, bitmap)
+            }
+        }
+    }
+}
+
+private fun loadNativeMediaThumbnail(
+    context: Context,
+    uri: Uri,
+    category: FileCategory
+): Bitmap? {
+    val cacheKey = "${category.name}:$uri"
+    ThumbnailCache.get(cacheKey)?.let { return it }
+
+    val loaded: Bitmap? = when (category) {
+        FileCategory.VIDEO -> loadVideoThumbnail(context, uri)
+        FileCategory.IMAGE -> loadImageFallbackThumbnail(context, uri)
+        else -> null
+    }
+
+    if (loaded != null) {
+        ThumbnailCache.put(cacheKey, loaded)
+    }
+    return loaded
+}
+
+private fun loadVideoThumbnail(context: Context, uri: Uri): Bitmap? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val osThumb = runCatching {
+            context.contentResolver.loadThumbnail(uri, Size(256, 256), null)
+        }.getOrNull()
+        if (osThumb != null) return osThumb
+    }
+
+    val retriever = MediaMetadataRetriever()
+    return try {
+        val dataSourceReady = runCatching {
+            retriever.setDataSource(context, uri)
+            true
+        }.getOrDefault(false) || runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                retriever.setDataSource(pfd.fileDescriptor)
+                true
+            } ?: false
+        }.getOrDefault(false)
+
+        if (!dataSourceReady) return null
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(
+                -1L,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                256,
+                256
+            ) ?: retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } else {
+            retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        }
+    } catch (_: Throwable) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+private fun loadImageFallbackThumbnail(context: Context, uri: Uri): Bitmap? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val osThumb = runCatching {
+            context.contentResolver.loadThumbnail(uri, Size(256, 256), null)
+        }.getOrNull()
+        if (osThumb != null) return osThumb
+    }
+
+    return runCatching {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOpts)
+        }
+        val maxSide = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
+        var sample = 1
+        while (maxSide / sample > 512) {
+            sample *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        }
+    }.getOrNull()
+}
 
 fun categoryStyle(category: FileCategory): Pair<ImageVector, Color> {
     return when (category) {
@@ -82,6 +207,94 @@ fun CategoryIconBadge(
             tint = tint,
             modifier = Modifier.size(size * 0.54f)
         )
+    }
+}
+
+@Composable
+fun MediaFileThumbnail(
+    uri: Uri?,
+    category: FileCategory,
+    contentDescription: String?,
+    size: Dp = 44.dp,
+    cornerRadius: Dp = 12.dp,
+    modifier: Modifier = Modifier.size(size)
+) {
+    val context = LocalContext.current
+    val (fallbackIcon, fallbackTint) = categoryStyle(category)
+    val isMediaPreviewSupported = uri != null && (category == FileCategory.IMAGE || category == FileCategory.VIDEO)
+
+    var nativeBitmap by remember(uri, category) {
+        mutableStateOf(
+            if (uri != null && category == FileCategory.VIDEO) {
+                ThumbnailCache.get("${category.name}:$uri")
+            } else {
+                null
+            }
+        )
+    }
+    var coilFailed by remember(uri, category) { mutableStateOf(false) }
+
+    LaunchedEffect(uri, category, coilFailed) {
+        if (uri == null) return@LaunchedEffect
+        val shouldLoadNatively =
+            category == FileCategory.VIDEO || (category == FileCategory.IMAGE && coilFailed)
+        if (shouldLoadNatively && nativeBitmap == null) {
+            nativeBitmap = withContext(Dispatchers.IO) {
+                loadNativeMediaThumbnail(context, uri, category)
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(fallbackTint.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center
+    ) {
+        // Always keep the category badge underneath so the thumbnail slot is never blank
+        Icon(
+            imageVector = fallbackIcon,
+            contentDescription = if (isMediaPreviewSupported) null else contentDescription,
+            tint = fallbackTint,
+            modifier = Modifier.size((size * 0.54f).coerceAtMost(34.dp))
+        )
+
+        if (uri != null && category == FileCategory.IMAGE && !coilFailed) {
+            AsyncImage(
+                model = uri,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                onError = { coilFailed = true },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        val bmp = nativeBitmap
+        if (bmp != null && (category == FileCategory.VIDEO || (category == FileCategory.IMAGE && coilFailed))) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        if (category == FileCategory.VIDEO && bmp != null) {
+            Box(
+                modifier = Modifier
+                    .size((size * 0.46f).coerceIn(20.dp, 28.dp))
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.58f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size((size * 0.30f).coerceIn(14.dp, 18.dp))
+                )
+            }
+        }
     }
 }
 

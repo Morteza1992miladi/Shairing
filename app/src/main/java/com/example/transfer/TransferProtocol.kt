@@ -1,6 +1,7 @@
 package com.example.transfer
 
 import android.content.Context
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.example.data.FileStorageHelper
 import com.example.data.SeekableIncomingDestination
@@ -239,7 +240,8 @@ object TransferProtocol {
                     name = f.name,
                     sizeBytes = f.sizeBytes,
                     category = f.category,
-                    status = itemStatuses[f.id] ?: TransferItemStatus.WAITING
+                    status = itemStatuses[f.id] ?: TransferItemStatus.WAITING,
+                    uri = f.uri
                 )
             }
 
@@ -576,6 +578,7 @@ object TransferProtocol {
         private val speedLock = Any()
         private var smoothedSpeed = 0.0
         private val itemStatuses = ConcurrentHashMap<String, TransferItemStatus>()
+        private val receivedUris = ConcurrentHashMap<String, Uri>()
 
         private fun snapshotBatchFiles(): List<TransferBatchFileItem> {
             return currentManifest?.items?.map { item ->
@@ -584,7 +587,8 @@ object TransferProtocol {
                     name = item.name,
                     sizeBytes = item.sizeBytes,
                     category = item.category,
-                    status = itemStatuses[item.id] ?: TransferItemStatus.WAITING
+                    status = itemStatuses[item.id] ?: TransferItemStatus.WAITING,
+                    uri = receivedUris[item.id]
                 )
             }.orEmpty()
         }
@@ -656,6 +660,7 @@ object TransferProtocol {
                         val manifest = json.decodeFromString<WireBatchManifest>(payload.toString(Charsets.UTF_8))
                         currentManifest = manifest
                         itemStatuses.clear()
+                        receivedUris.clear()
                         manifest.items.forEach { itemStatuses[it.id] = TransferItemStatus.WAITING }
                         remainingItemsInBatch.set(manifest.items.size)
                         completedFilesCount.set(0)
@@ -764,6 +769,7 @@ object TransferProtocol {
                                 durationSeconds = fileDurationSec.toLong()
                             )
                         )
+                        receivedUris[item.id] = destination.uri
                         itemStatuses[item.id] = TransferItemStatus.DONE
                         markOneFileFinished()
                     }
@@ -835,6 +841,7 @@ object TransferProtocol {
                                     durationSeconds = fileDurationSec.toLong()
                                 )
                             )
+                            receivedUris[slice.fileId] = activeFile.destination.uri
                             itemStatuses[slice.fileId] = TransferItemStatus.DONE
                             markOneFileFinished()
                         }

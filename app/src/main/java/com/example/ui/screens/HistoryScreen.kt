@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -45,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.FileStorageHelper
 import com.example.model.TransferHistoryRecord
-import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.LtrMetricText
+import com.example.ui.components.MediaFileThumbnail
 import com.example.ui.theme.CoralAlert
 
 @Composable
@@ -162,7 +163,18 @@ fun HistoryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CategoryIconBadge(category = record.category, size = 48.dp)
+                            val itemUri = remember(record.savedUriString) {
+                                record.savedUriString.takeIf { it.isNotBlank() }?.let {
+                                    runCatching { Uri.parse(it) }.getOrNull()
+                                }
+                            }
+                            MediaFileThumbnail(
+                                uri = itemUri,
+                                category = record.category,
+                                contentDescription = record.fileName,
+                                size = 48.dp,
+                                cornerRadius = 12.dp
+                            )
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

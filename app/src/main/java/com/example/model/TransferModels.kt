@@ -64,7 +64,8 @@ data class TransferBatchFileItem(
     val name: String,
     val sizeBytes: Long,
     val category: FileCategory,
-    val status: TransferItemStatus = TransferItemStatus.WAITING
+    val status: TransferItemStatus = TransferItemStatus.WAITING,
+    val uri: Uri? = null
 )
 
 data class TransferProgressState(

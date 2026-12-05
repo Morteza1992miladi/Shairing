@@ -93,8 +93,8 @@ import com.example.model.TransferItemStatus
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
 import com.example.ui.components.AnimatedSonarRadar
-import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.LtrMetricText
+import com.example.ui.components.MediaFileThumbnail
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -1068,14 +1068,31 @@ private fun LiveTransferCard(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = progress.currentFileName,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val activeBatchItem = progress.batchFiles.firstOrNull { it.status == TransferItemStatus.IN_PROGRESS }
+                    ?: progress.batchFiles.firstOrNull { it.name == progress.currentFileName }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (activeBatchItem != null) {
+                        MediaFileThumbnail(
+                            uri = activeBatchItem.uri,
+                            category = activeBatchItem.category,
+                            contentDescription = progress.currentFileName,
+                            size = 42.dp,
+                            cornerRadius = 10.dp
+                        )
+                    }
+                    Text(
+                        text = progress.currentFileName,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 LinearProgressIndicator(
                     progress = { progress.overallProgress },
                     modifier = Modifier
@@ -1222,7 +1239,13 @@ private fun QueuedFileItemRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CategoryIconBadge(category = file.category, size = 38.dp)
+            MediaFileThumbnail(
+                uri = file.uri,
+                category = file.category,
+                contentDescription = file.name,
+                size = 46.dp,
+                cornerRadius = 12.dp
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = file.name,
@@ -1277,7 +1300,13 @@ private fun BatchFileStatusRow(item: TransferBatchFileItem) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CategoryIconBadge(category = item.category, size = 36.dp)
+            MediaFileThumbnail(
+                uri = item.uri,
+                category = item.category,
+                contentDescription = item.name,
+                size = 46.dp,
+                cornerRadius = 12.dp
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,

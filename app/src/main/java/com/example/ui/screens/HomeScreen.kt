@@ -68,14 +68,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.FileStorageHelper
-import com.example.model.FileCategory
 import com.example.model.SelectedFileItem
 import com.example.model.TransferHistoryRecord
-import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.LtrMetricText
+import com.example.ui.components.MediaFileThumbnail
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -572,20 +570,17 @@ private fun QueuedFilesCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(72.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    .clip(RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (file.category == FileCategory.IMAGE || file.category == FileCategory.VIDEO) {
-                                    AsyncImage(
-                                        model = file.uri,
-                                        contentDescription = file.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    CategoryIconBadge(category = file.category, size = 40.dp)
-                                }
+                                MediaFileThumbnail(
+                                    uri = file.uri,
+                                    category = file.category,
+                                    contentDescription = file.name,
+                                    size = 56.dp,
+                                    cornerRadius = 10.dp,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                                 IconButton(
                                     onClick = { onRemove(file.id) },
                                     modifier = Modifier
@@ -655,7 +650,13 @@ private fun RecentTransferRow(record: TransferHistoryRecord) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CategoryIconBadge(category = record.category)
+            MediaFileThumbnail(
+                uri = record.savedUriString.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() },
+                category = record.category,
+                contentDescription = record.fileName,
+                size = 44.dp,
+                cornerRadius = 12.dp
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = record.fileName,
