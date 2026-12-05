@@ -46,6 +46,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val statusError: StateFlow<String?> = coordinator.statusError
     val localIpAddress: StateFlow<String?> = coordinator.lanNsdManager.localIpAddress
     val isWifiP2pEnabled: StateFlow<Boolean> = coordinator.wifiDirectManager.isP2pEnabled
+    val is5GhzSupported: StateFlow<Boolean> = coordinator.wifiDirectManager.is5GhzSupported
+    val activeLanesCount: StateFlow<Int> = coordinator.activeLanesCount
 
     private val _queuedFiles = MutableStateFlow<List<SelectedFileItem>>(emptyList())
     val queuedFiles: StateFlow<List<SelectedFileItem>> = _queuedFiles.asStateFlow()

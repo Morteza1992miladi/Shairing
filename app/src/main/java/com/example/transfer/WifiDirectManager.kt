@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.MacAddress
 import android.net.NetworkInfo
+import android.net.wifi.WifiManager
 import android.net.wifi.WpsInfo
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
@@ -26,11 +28,16 @@ class WifiDirectManager(private val context: Context) {
 
     private val manager: WifiP2pManager? =
         context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
+    private val wifiManager: WifiManager? =
+        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
     private var channel: WifiP2pManager.Channel? = null
     private var isReceiverRegistered = false
 
     private val _isP2pEnabled = MutableStateFlow(true)
     val isP2pEnabled: StateFlow<Boolean> = _isP2pEnabled.asStateFlow()
+
+    private val _is5GhzSupported = MutableStateFlow(check5GhzSupport())
+    val is5GhzSupported: StateFlow<Boolean> = _is5GhzSupported.asStateFlow()
 
     private val _peers = MutableStateFlow<List<DiscoveredPeer>>(emptyList())
     val peers: StateFlow<List<DiscoveredPeer>> = _peers.asStateFlow()
@@ -41,6 +48,10 @@ class WifiDirectManager(private val context: Context) {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    private fun check5GhzSupport(): Boolean {
+        return runCatching { wifiManager?.is5GHzBandSupported == true }.getOrDefault(false)
+    }
+
     private val receiver = object : BroadcastReceiver() {
         @Suppress("DEPRECATION")
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -48,6 +59,7 @@ class WifiDirectManager(private val context: Context) {
                 WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
                     val state = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1)
                     _isP2pEnabled.value = (state == WifiP2pManager.WIFI_P2P_STATE_ENABLED)
+                    _is5GhzSupported.value = check5GhzSupport()
                 }
 
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
@@ -161,11 +173,33 @@ class WifiDirectManager(private val context: Context) {
             onInitiated(false)
             return
         }
+
+        val preferred5GhzConfig = buildPreferredConfig(deviceAddress, prefer5Ghz = true)
+        if (preferred5GhzConfig != null) {
+            manager.connect(channel, preferred5GhzConfig, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() {
+                    onInitiated(true)
+                }
+
+                override fun onFailure(reason: Int) {
+                    // Fallback to standard auto-band config if 5GHz negotiation is rejected
+                    connectWithStandardConfig(deviceAddress, onInitiated)
+                }
+            })
+        } else {
+            connectWithStandardConfig(deviceAddress, onInitiated)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun connectWithStandardConfig(deviceAddress: String, onInitiated: (Boolean) -> Unit) {
+        val mgr = manager ?: run { onInitiated(false); return }
+        val ch = channel ?: run { onInitiated(false); return }
         val config = WifiP2pConfig().apply {
             this.deviceAddress = deviceAddress
             wps.setup = WpsInfo.PBC
         }
-        manager.connect(channel, config, object : WifiP2pManager.ActionListener {
+        mgr.connect(ch, config, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 onInitiated(true)
             }
@@ -175,6 +209,18 @@ class WifiDirectManager(private val context: Context) {
                 onInitiated(false)
             }
         })
+    }
+
+    private fun buildPreferredConfig(deviceAddress: String, prefer5Ghz: Boolean): WifiP2pConfig? {
+        if (!prefer5Ghz || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !_is5GhzSupported.value) {
+            return null
+        }
+        return runCatching {
+            WifiP2pConfig.Builder()
+                .setDeviceAddress(MacAddress.fromString(deviceAddress))
+                .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ)
+                .build()
+        }.getOrNull()
     }
 
     @SuppressLint("MissingPermission")

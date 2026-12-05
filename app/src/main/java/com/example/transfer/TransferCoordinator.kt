@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,8 @@ import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
 class TransferCoordinator(
@@ -36,6 +39,7 @@ class TransferCoordinator(
 
     val wifiDirectManager = WifiDirectManager(context)
     val lanNsdManager = LanNsdManager(context)
+    private val powerLock = TransferPowerLock(context)
 
     private val _role = MutableStateFlow(TransferRole.SENDER)
     val role: StateFlow<TransferRole> = _role.asStateFlow()
@@ -52,6 +56,9 @@ class TransferCoordinator(
     private val _statusError = MutableStateFlow<String?>(null)
     val statusError: StateFlow<String?> = _statusError.asStateFlow()
 
+    private val _activeLanesCount = MutableStateFlow(1)
+    val activeLanesCount: StateFlow<Int> = _activeLanesCount.asStateFlow()
+
     val discoveredPeers: StateFlow<List<DiscoveredPeer>> = combine(
         wifiDirectManager.peers,
         lanNsdManager.lanPeers
@@ -59,7 +66,18 @@ class TransferCoordinator(
         p2p + lan
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private var activeSocket: Socket? = null
+    @Volatile
+    private var activeControlSocket: Socket? = null
+
+    @Volatile
+    private var activeSessionId: String? = null
+
+    @Volatile
+    private var activeReceiveCoordinator: TransferProtocol.ReceiveSessionCoordinator? = null
+
+    private val workerSockets = CopyOnWriteArrayList<Socket>()
+    private val workerJobs = CopyOnWriteArrayList<Job>()
+
     private var serverJobP2p: Job? = null
     private var serverJobLan: Job? = null
     private var sessionJob: Job? = null
@@ -82,7 +100,7 @@ class TransferCoordinator(
         _role.value = newRole
         _statusError.value = null
 
-        if (activeSocket?.isConnected == true) {
+        if (activeControlSocket?.isConnected == true) {
             if (newRole == TransferRole.SENDER && queuedFiles.isNotEmpty()) {
                 sendQueuedFiles(queuedFiles)
             }
@@ -163,8 +181,8 @@ class TransferCoordinator(
     fun sendQueuedFiles(files: List<SelectedFileItem>) {
         if (files.isEmpty()) return
         pendingSendFiles = files
-        val socket = activeSocket
-        if (socket == null || socket.isClosed || !socket.isConnected) {
+        val controlSocket = activeControlSocket
+        if (controlSocket == null || controlSocket.isClosed || !controlSocket.isConnected) {
             _statusError.value = "ابتدا به گوشی مقابل متصل شوید"
             return
         }
@@ -175,12 +193,27 @@ class TransferCoordinator(
             val myName = prefsRepo.deviceNickname.first()
             val peer = _connectedPeerName.value ?: "گوشی مقابل"
             _phase.value = ConnectionPhase.TRANSFERRING
+            powerLock.acquire()
             var lastNotifTime = 0L
 
             try {
-                TransferProtocol.sendBatch(
+                // Wait briefly (up to 250ms) for parallel worker lanes if just connected
+                var waitTries = 0
+                while (workerSockets.size < TransferProtocol.MAX_PARALLEL_LANES - 1 && waitTries < 5) {
+                    delay(50)
+                    waitTries++
+                }
+
+                val allLanes = buildList {
+                    add(controlSocket)
+                    addAll(workerSockets.filter { !it.isClosed && it.isConnected })
+                }
+                _activeLanesCount.value = allLanes.size
+
+                TransferProtocol.sendBatchParallel(
                     context = context,
-                    socket = socket,
+                    controlSocket = controlSocket,
+                    allLanes = allLanes,
                     senderName = myName,
                     peerName = peer,
                     files = files,
@@ -214,18 +247,21 @@ class TransferCoordinator(
                 TransferForegroundService.stop(context)
                 _statusError.value = e.message ?: "خطا در ارسال فایل‌ها"
                 _phase.value = ConnectionPhase.ERROR
-                closeActiveSocket()
+                closeActiveSockets()
+            } finally {
+                powerLock.release()
             }
         }
     }
 
     fun cancelActiveTransfer() {
         cancelFlag.set(true)
+        powerLock.release()
         TransferForegroundService.stop(context)
     }
 
     fun resetCompletedState() {
-        if (activeSocket?.isConnected == true && activeSocket?.isClosed == false) {
+        if (activeControlSocket?.isConnected == true && activeControlSocket?.isClosed == false) {
             _phase.value = ConnectionPhase.CONNECTED
         } else {
             refreshDiscovery()
@@ -236,8 +272,9 @@ class TransferCoordinator(
         cancelFlag.set(true)
         transferJob?.cancel()
         sessionJob?.cancel()
-        closeActiveSocket()
+        closeActiveSockets()
         wifiDirectManager.disconnect()
+        powerLock.release()
         TransferForegroundService.stop(context)
         _connectedPeerName.value = null
         _phase.value = if (_role.value == TransferRole.RECEIVER) {
@@ -256,7 +293,7 @@ class TransferCoordinator(
                         startServerListeners()
                     } else {
                         val ownerIp = info.groupOwnerAddress?.hostAddress
-                        if (!ownerIp.isNullOrBlank() && activeSocket?.isConnected != true) {
+                        if (!ownerIp.isNullOrBlank() && activeControlSocket?.isConnected != true) {
                             connectTcpSocket(ownerIp, TransferProtocol.PORT_WIFI_DIRECT)
                         }
                     }
@@ -277,11 +314,11 @@ class TransferCoordinator(
     private fun launchServerLoop(port: Int): Job = scope.launch {
         runCatching {
             ServerSocket().use { server ->
-                server.reuseAddress = true
+                TransferProtocol.configureServerSocket(server)
                 server.bind(InetSocketAddress(port))
                 while (true) {
                     val client = server.accept()
-                    handleSocketConnected(client)
+                    handleIncomingAcceptedSocket(client)
                 }
             }
         }
@@ -293,7 +330,13 @@ class TransferCoordinator(
                 val socket = Socket()
                 TransferProtocol.configureHighSpeedSocket(socket)
                 socket.connect(InetSocketAddress(host, port), 8000)
-                handleSocketConnected(socket)
+                val sessionId = UUID.randomUUID().toString()
+                handleControlSocketConnected(
+                    socket = socket,
+                    sessionId = sessionId,
+                    remoteHostForWorkers = host,
+                    remotePortForWorkers = port
+                )
             } catch (e: Exception) {
                 _statusError.value = "عدم امکان اتصال به $host:$port"
                 _phase.value = ConnectionPhase.ERROR
@@ -301,16 +344,65 @@ class TransferCoordinator(
         }
     }
 
-    private fun handleSocketConnected(socket: Socket) {
-        if (activeSocket?.isConnected == true && activeSocket?.isClosed == false) {
+    private fun handleIncomingAcceptedSocket(socket: Socket) {
+        scope.launch {
+            try {
+                TransferProtocol.configureHighSpeedSocket(socket)
+                val input = DataInputStream(socket.getInputStream())
+                val out = DataOutputStream(socket.getOutputStream())
+                val remoteHandshake = TransferProtocol.readHandshake(input)
+
+                if (remoteHandshake.laneIndex > 0 && remoteHandshake.sessionId == activeSessionId) {
+                    val myName = prefsRepo.deviceNickname.first()
+                    TransferProtocol.writeHandshake(
+                        out,
+                        WireHandshake(
+                            deviceName = myName,
+                            role = _role.value.name,
+                            protocolVersion = 2,
+                            sessionId = remoteHandshake.sessionId,
+                            laneIndex = remoteHandshake.laneIndex
+                        )
+                    )
+                    attachWorkerSocket(socket)
+                } else if (activeControlSocket?.isConnected == true && activeControlSocket?.isClosed == false) {
+                    runCatching { socket.close() }
+                } else {
+                    val sessionId = remoteHandshake.sessionId.ifBlank { UUID.randomUUID().toString() }
+                    val myName = prefsRepo.deviceNickname.first()
+                    TransferProtocol.writeHandshake(
+                        out,
+                        WireHandshake(
+                            deviceName = myName,
+                            role = _role.value.name,
+                            protocolVersion = 2,
+                            sessionId = sessionId,
+                            laneIndex = 0
+                        )
+                    )
+                    startControlSessionLoop(
+                        socket = socket,
+                        sessionId = sessionId,
+                        peerName = remoteHandshake.deviceName.ifBlank { "گوشی مقابل" }
+                    )
+                }
+            } catch (_: Exception) {
+                runCatching { socket.close() }
+            }
+        }
+    }
+
+    private fun handleControlSocketConnected(
+        socket: Socket,
+        sessionId: String,
+        remoteHostForWorkers: String,
+        remotePortForWorkers: Int
+    ) {
+        if (activeControlSocket?.isConnected == true && activeControlSocket?.isClosed == false) {
             runCatching { socket.close() }
             return
         }
-        TransferProtocol.configureHighSpeedSocket(socket)
-        activeSocket = socket
-
-        sessionJob?.cancel()
-        sessionJob = scope.launch {
+        scope.launch {
             try {
                 val myName = prefsRepo.deviceNickname.first()
                 val out = DataOutputStream(socket.getOutputStream())
@@ -318,66 +410,169 @@ class TransferCoordinator(
 
                 TransferProtocol.writeHandshake(
                     out,
-                    WireHandshake(deviceName = myName, role = _role.value.name)
+                    WireHandshake(
+                        deviceName = myName,
+                        role = _role.value.name,
+                        protocolVersion = 2,
+                        sessionId = sessionId,
+                        laneIndex = 0
+                    )
                 )
                 val remoteHandshake = TransferProtocol.readHandshake(input)
                 val peerName = remoteHandshake.deviceName.ifBlank { "گوشی مقابل" }
 
-                _connectedPeerName.value = peerName
-                _statusError.value = null
-                _phase.value = ConnectionPhase.CONNECTED
+                startControlSessionLoop(
+                    socket = socket,
+                    sessionId = sessionId,
+                    peerName = peerName
+                )
 
+                // Spawn parallel worker TCP lanes in background for max hardware speed
+                if (remoteHandshake.protocolVersion >= 2) {
+                    spawnParallelWorkerLanes(
+                        host = remoteHostForWorkers,
+                        port = remotePortForWorkers,
+                        sessionId = sessionId,
+                        myName = myName
+                    )
+                }
+            } catch (e: Exception) {
+                _statusError.value = "خطا در برقراری نشست پرسرعت"
+                _phase.value = ConnectionPhase.ERROR
+                closeActiveSockets()
+            }
+        }
+    }
+
+    private fun spawnParallelWorkerLanes(
+        host: String,
+        port: Int,
+        sessionId: String,
+        myName: String
+    ) {
+        for (laneIdx in 1 until TransferProtocol.MAX_PARALLEL_LANES) {
+            scope.launch {
+                runCatching {
+                    val worker = Socket()
+                    TransferProtocol.configureHighSpeedSocket(worker)
+                    worker.connect(InetSocketAddress(host, port), 5000)
+                    val out = DataOutputStream(worker.getOutputStream())
+                    val input = DataInputStream(worker.getInputStream())
+                    TransferProtocol.writeHandshake(
+                        out,
+                        WireHandshake(
+                            deviceName = myName,
+                            role = _role.value.name,
+                            protocolVersion = 2,
+                            sessionId = sessionId,
+                            laneIndex = laneIdx
+                        )
+                    )
+                    TransferProtocol.readHandshake(input)
+                    if (activeSessionId == sessionId) {
+                        attachWorkerSocket(worker)
+                    } else {
+                        worker.close()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun attachWorkerSocket(worker: Socket) {
+        workerSockets.add(worker)
+        _activeLanesCount.value = 1 + workerSockets.size
+        val coordinator = activeReceiveCoordinator ?: return
+        val job = scope.launch {
+            runCatching {
+                coordinator.runSocketReceiveLoop(worker, isControlLane = false)
+            }
+        }
+        workerJobs.add(job)
+    }
+
+    private fun startControlSessionLoop(
+        socket: Socket,
+        sessionId: String,
+        peerName: String
+    ) {
+        activeControlSocket = socket
+        activeSessionId = sessionId
+        _connectedPeerName.value = peerName
+        _statusError.value = null
+        _phase.value = ConnectionPhase.CONNECTED
+        _activeLanesCount.value = 1 + workerSockets.size
+
+        var lastNotifTime = 0L
+        val receiveCoordinator = TransferProtocol.ReceiveSessionCoordinator(
+            context = context,
+            peerName = peerName,
+            cancelFlag = cancelFlag,
+            activeLaneCounter = { 1 + workerSockets.count { !it.isClosed && it.isConnected } },
+            onBatchStarted = { state ->
+                cancelFlag.set(false)
+                powerLock.acquire()
+                _progress.value = state
+                _phase.value = ConnectionPhase.TRANSFERRING
+                TransferForegroundService.startOrUpdate(
+                    context = context,
+                    isSending = false,
+                    fileName = state.currentFileName,
+                    progressPercent = 0,
+                    speedBytesPerSec = 0.0
+                )
+            },
+            onProgress = { state ->
+                _progress.value = state
+                val now = System.currentTimeMillis()
+                if (now - lastNotifTime > 500L) {
+                    lastNotifTime = now
+                    TransferForegroundService.startOrUpdate(
+                        context = context,
+                        isSending = false,
+                        fileName = state.currentFileName,
+                        progressPercent = (state.overallProgress * 100).toInt(),
+                        speedBytesPerSec = state.speedBytesPerSec
+                    )
+                }
+            },
+            onFileReceived = { record ->
+                prefsRepo.addHistoryRecords(listOf(record))
+            },
+            onBatchCompleted = { finalState ->
+                _progress.value = finalState
+                powerLock.release()
+                TransferForegroundService.stop(context)
+                _phase.value = ConnectionPhase.COMPLETED
+            }
+        )
+        activeReceiveCoordinator = receiveCoordinator
+
+        // Attach receive loops to any already-connected worker lanes
+        workerSockets.forEach { worker ->
+            val job = scope.launch {
+                runCatching {
+                    receiveCoordinator.runSocketReceiveLoop(worker, isControlLane = false)
+                }
+            }
+            workerJobs.add(job)
+        }
+
+        sessionJob?.cancel()
+        sessionJob = scope.launch {
+            try {
                 if (_role.value == TransferRole.SENDER && pendingSendFiles.isNotEmpty()) {
                     sendQueuedFiles(pendingSendFiles)
                 }
-
-                // Listen for incoming batches from remote side
-                var lastNotifTime = 0L
-                TransferProtocol.receiveSessionLoop(
-                    context = context,
-                    socket = socket,
-                    peerName = peerName,
-                    cancelFlag = cancelFlag,
-                    onBatchStarted = { state ->
-                        cancelFlag.set(false)
-                        _progress.value = state
-                        _phase.value = ConnectionPhase.TRANSFERRING
-                        TransferForegroundService.startOrUpdate(
-                            context = context,
-                            isSending = false,
-                            fileName = state.currentFileName,
-                            progressPercent = 0,
-                            speedBytesPerSec = 0.0
-                        )
-                    },
-                    onProgress = { state ->
-                        _progress.value = state
-                        val now = System.currentTimeMillis()
-                        if (now - lastNotifTime > 500L) {
-                            lastNotifTime = now
-                            TransferForegroundService.startOrUpdate(
-                                context = context,
-                                isSending = false,
-                                fileName = state.currentFileName,
-                                progressPercent = (state.overallProgress * 100).toInt(),
-                                speedBytesPerSec = state.speedBytesPerSec
-                            )
-                        }
-                    },
-                    onFileReceived = { record ->
-                        prefsRepo.addHistoryRecords(listOf(record))
-                    },
-                    onBatchCompleted = { finalState ->
-                        _progress.value = finalState
-                        TransferForegroundService.stop(context)
-                        _phase.value = ConnectionPhase.COMPLETED
-                    }
-                )
+                receiveCoordinator.runSocketReceiveLoop(socket, isControlLane = true)
             } catch (e: TransferCancelledException) {
+                powerLock.release()
                 TransferForegroundService.stop(context)
                 _statusError.value = e.message
                 _phase.value = ConnectionPhase.CONNECTED
             } catch (e: Exception) {
+                receiveCoordinator.discardAllActiveSlices()
+                powerLock.release()
                 TransferForegroundService.stop(context)
                 if (_phase.value == ConnectionPhase.TRANSFERRING) {
                     _statusError.value = "ارتباط حین انتقال قطع شد"
@@ -389,14 +584,21 @@ class TransferCoordinator(
                         ConnectionPhase.DISCOVERING
                     }
                 }
-                closeActiveSocket()
+                closeActiveSockets()
             }
         }
     }
 
-    private fun closeActiveSocket() {
-        runCatching { activeSocket?.close() }
-        activeSocket = null
+    private fun closeActiveSockets() {
+        workerJobs.forEach { it.cancel() }
+        workerJobs.clear()
+        workerSockets.forEach { runCatching { it.close() } }
+        workerSockets.clear()
+        runCatching { activeControlSocket?.close() }
+        activeControlSocket = null
+        activeSessionId = null
+        activeReceiveCoordinator = null
+        _activeLanesCount.value = 1
         _connectedPeerName.value = null
     }
 
@@ -407,6 +609,7 @@ class TransferCoordinator(
         lanNsdManager.stopAdvertising()
         lanNsdManager.stopDiscovery()
         wifiDirectManager.release()
-        closeActiveSocket()
+        powerLock.release()
+        closeActiveSockets()
     }
 }

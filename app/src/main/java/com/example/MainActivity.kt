@@ -105,6 +105,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val transferProgress by viewModel.transferProgress.collectAsStateWithLifecycle()
     val localIpAddress by viewModel.localIpAddress.collectAsStateWithLifecycle()
     val statusError by viewModel.statusError.collectAsStateWithLifecycle()
+    val is5GhzSupported by viewModel.is5GhzSupported.collectAsStateWithLifecycle()
+    val activeLanesCount by viewModel.activeLanesCount.collectAsStateWithLifecycle()
 
     val tabs = listOf(
         NavTab(HomeRoute, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
@@ -224,6 +226,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             progress = transferProgress,
                             localIpAddress = localIpAddress,
                             statusError = statusError,
+                            is5GhzSupported = is5GhzSupported,
+                            activeLanesCount = activeLanesCount,
                             onPermissionResult = viewModel::refreshPermissionState,
                             onSwitchRole = { targetRole ->
                                 if (targetRole == com.example.model.TransferRole.RECEIVER) {

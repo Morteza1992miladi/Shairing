@@ -25,6 +25,14 @@ data class IncomingFileDestination(
     val discardFile: () -> Unit
 )
 
+data class SeekableIncomingDestination(
+    val uri: Uri,
+    val pfd: android.os.ParcelFileDescriptor,
+    val fileChannel: java.nio.channels.FileChannel,
+    val finalizeFile: () -> Unit,
+    val discardFile: () -> Unit
+)
+
 object FileStorageHelper {
 
     private const val APP_FOLDER = "SimpleShare"
@@ -70,6 +78,89 @@ object FileStorageHelper {
                 category = category
             )
         }.getOrNull()
+    }
+
+    fun createIncomingSeekableDestination(
+        context: Context,
+        rawFileName: String,
+        mimeType: String,
+        category: FileCategory
+    ): SeekableIncomingDestination? {
+        val safeName = sanitizeFileName(rawFileName)
+        val resolvedMime = mimeType.ifBlank { guessMimeTypeFromName(safeName) ?: "application/octet-stream" }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val (collection, relativeDir) = when (category) {
+                FileCategory.IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
+                FileCategory.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/$APP_FOLDER"
+                FileCategory.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MUSIC}/$APP_FOLDER"
+                else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/$APP_FOLDER"
+            }
+
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                put(MediaStore.MediaColumns.MIME_TYPE, resolvedMime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+
+            val resolver = context.contentResolver
+            val insertedUri = resolver.insert(collection, values)
+            if (insertedUri != null) {
+                val pfd = runCatching { resolver.openFileDescriptor(insertedUri, "rw") }.getOrNull()
+                if (pfd != null) {
+                    val fos = java.io.FileOutputStream(pfd.fileDescriptor)
+                    return SeekableIncomingDestination(
+                        uri = insertedUri,
+                        pfd = pfd,
+                        fileChannel = fos.channel,
+                        finalizeFile = {
+                            runCatching { fos.close() }
+                            runCatching { pfd.close() }
+                            runCatching {
+                                val doneValues = ContentValues().apply {
+                                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                }
+                                resolver.update(insertedUri, doneValues, null, null)
+                            }
+                        },
+                        discardFile = {
+                            runCatching { fos.close() }
+                            runCatching { pfd.close() }
+                            runCatching { resolver.delete(insertedUri, null, null) }
+                        }
+                    )
+                } else {
+                    runCatching { resolver.delete(insertedUri, null, null) }
+                }
+            }
+            return null
+        }
+
+        val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APP_FOLDER)
+        if (!baseDir.exists()) baseDir.mkdirs()
+        val targetFile = uniqueFile(baseDir, safeName)
+        val raf = java.io.RandomAccessFile(targetFile, "rw")
+        val pfd = android.os.ParcelFileDescriptor.open(targetFile, android.os.ParcelFileDescriptor.MODE_READ_WRITE)
+        val contentUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            targetFile
+        )
+        return SeekableIncomingDestination(
+            uri = contentUri,
+            pfd = pfd,
+            fileChannel = raf.channel,
+            finalizeFile = {
+                runCatching { raf.close() }
+                runCatching { pfd.close() }
+            },
+            discardFile = {
+                runCatching { raf.close() }
+                runCatching { pfd.close() }
+                runCatching { targetFile.delete() }
+            }
+        )
     }
 
     fun createIncomingDestination(
@@ -211,6 +302,18 @@ object FileStorageHelper {
         val secs = seconds % 60L
         return when {
             mins >= 60L -> "${mins / 60} ساعت و ${mins % 60} دقیقه"
+            mins > 0L -> "$mins دقیقه و $secs ثانیه"
+            else -> "$secs ثانیه"
+        }
+    }
+
+    fun formatDuration(seconds: Long): String {
+        val safe = seconds.coerceAtLeast(0L)
+        val hours = safe / 3600L
+        val mins = (safe % 3600L) / 60L
+        val secs = safe % 60L
+        return when {
+            hours > 0L -> "$hours ساعت و $mins دقیقه و $secs ثانیه"
             mins > 0L -> "$mins دقیقه و $secs ثانیه"
             else -> "$secs ثانیه"
         }

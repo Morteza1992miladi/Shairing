@@ -65,7 +65,10 @@ data class TransferProgressState(
     val currentFileSize: Long = 0L,
     val speedBytesPerSec: Double = 0.0,
     val etaSeconds: Long = 0L,
-    val completedCount: Int = 0
+    val elapsedSeconds: Long = 0L,
+    val startTimeMillis: Long = 0L,
+    val completedCount: Int = 0,
+    val activeLanes: Int = 1
 ) {
     val overallProgress: Float
         get() = if (totalBytes > 0L) (bytesTransferred.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
@@ -85,14 +88,17 @@ data class TransferHistoryRecord(
     val isIncoming: Boolean,
     val savedUriString: String,
     val timestampMillis: Long,
-    val speedBytesPerSec: Double = 0.0
+    val speedBytesPerSec: Double = 0.0,
+    val durationSeconds: Long = 0L
 )
 
 @Serializable
 data class WireHandshake(
     val deviceName: String,
     val role: String, // "SENDER" or "RECEIVER"
-    val protocolVersion: Int = 1
+    val protocolVersion: Int = 2,
+    val sessionId: String = "",
+    val laneIndex: Int = 0 // 0 = control+primary, 1..3 = parallel worker lanes
 )
 
 @Serializable
@@ -101,7 +107,8 @@ data class WireManifestItem(
     val name: String,
     val mimeType: String,
     val sizeBytes: Long,
-    val category: FileCategory
+    val category: FileCategory,
+    val chunkCount: Int = 1
 )
 
 @Serializable
@@ -110,4 +117,17 @@ data class WireBatchManifest(
     val senderName: String,
     val totalBytes: Long,
     val items: List<WireManifestItem>
+)
+
+@Serializable
+data class WireSliceHeader(
+    val fileId: String,
+    val fileName: String,
+    val mimeType: String,
+    val category: FileCategory,
+    val totalFileSize: Long,
+    val offset: Long,
+    val sliceLength: Long,
+    val sliceIndex: Int,
+    val totalSlices: Int
 )

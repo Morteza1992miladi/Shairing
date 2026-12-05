@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
@@ -57,7 +59,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -98,6 +102,8 @@ fun RadarScreen(
     progress: TransferProgressState,
     localIpAddress: String?,
     statusError: String?,
+    is5GhzSupported: Boolean,
+    activeLanesCount: Int,
     onPermissionResult: () -> Unit,
     onSwitchRole: (TransferRole) -> Unit,
     onRefreshDiscovery: () -> Unit,
@@ -253,6 +259,7 @@ fun RadarScreen(
                         ConnectedReadyCard(
                             peerName = connectedPeerName ?: "گوشی مقابل",
                             queuedFiles = queuedFiles,
+                            activeLanesCount = activeLanesCount,
                             onPickFiles = { filePickerLauncher.launch(arrayOf("*/*")) },
                             onSendNow = onSendQueuedNow,
                             onDisconnect = onDisconnect
@@ -268,6 +275,7 @@ fun RadarScreen(
                             role = role,
                             localIpAddress = localIpAddress,
                             queuedFilesCount = queuedFiles.size,
+                            is5GhzSupported = is5GhzSupported,
                             onRefresh = onRefreshDiscovery,
                             onOpenManualIp = { showManualIpDialog = true }
                         )
@@ -352,6 +360,7 @@ private fun RadarDiscoveryPanel(
     role: TransferRole,
     localIpAddress: String?,
     queuedFilesCount: Int,
+    is5GhzSupported: Boolean,
     onRefresh: () -> Unit,
     onOpenManualIp: () -> Unit
 ) {
@@ -371,6 +380,31 @@ private fun RadarDiscoveryPanel(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (is5GhzSupported) {
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.transfer_band_5ghz),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent
+                        )
+                    }
+                }
+            }
             AnimatedSonarRadar(
                 isScanning = true,
                 accentColor = accent,
@@ -562,6 +596,7 @@ private fun ConnectingCard(onCancel: () -> Unit) {
 private fun ConnectedReadyCard(
     peerName: String,
     queuedFiles: List<SelectedFileItem>,
+    activeLanesCount: Int,
     onPickFiles: () -> Unit,
     onSendNow: () -> Unit,
     onDisconnect: () -> Unit
@@ -597,6 +632,31 @@ private fun ConnectedReadyCard(
                         style = MaterialTheme.typography.titleSmall,
                         color = EmeraldSurge
                     )
+                }
+            }
+
+            if (activeLanesCount > 1) {
+                Surface(
+                    shape = CircleShape,
+                    color = ElectricCyan.copy(alpha = 0.14f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = ElectricCyan,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.transfer_turbo_badge, activeLanesCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ElectricCyan
+                        )
+                    }
                 }
             }
 
@@ -656,6 +716,21 @@ private fun LiveTransferCard(
     onCancel: () -> Unit
 ) {
     val accent = if (progress.isSending) ElectricCyan else EmeraldSurge
+    var liveElapsedSeconds by remember(progress.startTimeMillis) {
+        mutableLongStateOf(progress.elapsedSeconds)
+    }
+    LaunchedEffect(progress.startTimeMillis, progress.elapsedSeconds) {
+        if (progress.startTimeMillis > 0L) {
+            while (true) {
+                val computed = ((System.currentTimeMillis() - progress.startTimeMillis) / 1000L).coerceAtLeast(0L)
+                liveElapsedSeconds = maxOf(computed, progress.elapsedSeconds)
+                kotlinx.coroutines.delay(500L)
+            }
+        } else {
+            liveElapsedSeconds = progress.elapsedSeconds
+        }
+    }
+
     Card(
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -680,15 +755,24 @@ private fun LiveTransferCard(
                         contentDescription = null,
                         tint = accent
                     )
-                    Text(
-                        text = if (progress.isSending) {
-                            stringResource(R.string.transfer_sending)
-                        } else {
-                            stringResource(R.string.transfer_receiving)
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = accent
-                    )
+                    Column {
+                        Text(
+                            text = if (progress.isSending) {
+                                stringResource(R.string.transfer_sending)
+                            } else {
+                                stringResource(R.string.transfer_receiving)
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = accent
+                        )
+                        if (progress.activeLanes > 1) {
+                            Text(
+                                text = stringResource(R.string.transfer_turbo_badge, progress.activeLanes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
                 }
 
                 Text(
@@ -702,7 +786,7 @@ private fun LiveTransferCard(
                 )
             }
 
-            // Speedometer Hero Box
+            // Speedometer & Dual-Time Hero Box
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -717,47 +801,106 @@ private fun LiveTransferCard(
                     )
                     .padding(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Speed,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.transfer_speed_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Speed,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.transfer_speed_label),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            LtrMetricText(
+                                text = FileStorageHelper.formatSpeed(progress.speedBytesPerSec),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = accent,
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        LtrMetricText(
-                            text = FileStorageHelper.formatSpeed(progress.speedBytesPerSec),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = accent,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
 
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = stringResource(R.string.transfer_remaining_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = FileStorageHelper.formatEta(progress.etaSeconds),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("transfer_elapsed_box")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Timer,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.transfer_elapsed_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = FileStorageHelper.formatDuration(liveElapsedSeconds),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("transfer_remaining_box")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.transfer_remaining_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = FileStorageHelper.formatEta(progress.etaSeconds),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -857,6 +1000,32 @@ private fun TransferCompletedCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
+            Surface(
+                shape = CircleShape,
+                color = EmeraldSurge.copy(alpha = 0.14f),
+                modifier = Modifier.testTag("transfer_completed_duration")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = EmeraldSurge,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.transfer_duration_total,
+                            FileStorageHelper.formatDuration(progress.elapsedSeconds)
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = EmeraldSurge
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)

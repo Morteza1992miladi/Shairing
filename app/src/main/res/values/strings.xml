@@ -62,10 +62,14 @@
     <string name="transfer_completed">انتقال با موفقیت کامل شد!</string>
     <string name="transfer_failed">انتقال متوقف شد</string>
     <string name="transfer_speed_label">سرعت لحظه‌ای</string>
+    <string name="transfer_elapsed_label">زمان سپری‌شده</string>
     <string name="transfer_remaining_label">زمان باقی‌مانده</string>
+    <string name="transfer_duration_total">مدت زمان انتقال: %1$s</string>
     <string name="transfer_files_progress">%1$d از %2$d فایل</string>
     <string name="transfer_cancel_btn">لغو انتقال</string>
     <string name="transfer_done_btn">بسیار خب</string>
+    <string name="transfer_turbo_badge">حالت توربو (%1$d کانال موازی)</string>
+    <string name="transfer_band_5ghz">باند پرسرعت 5GHz</string>
 
     <!-- History & Received Files -->
     <string name="history_title">فایل‌ها و تاریخچه</string>
