@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
 import com.example.model.FileCategory
 import com.example.model.SelectedFileItem
 import java.io.File
@@ -37,42 +38,101 @@ object FileStorageHelper {
 
     private const val APP_FOLDER = "SimpleShare"
 
+    fun extractSharedUris(context: Context, intent: Intent?): List<Uri> {
+        if (intent == null) return emptyList()
+        val action = intent.action ?: return emptyList()
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) {
+            return emptyList()
+        }
+
+        val uris = LinkedHashSet<Uri>()
+
+        if (action == Intent.ACTION_SEND) {
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+                uris.add(it)
+            }
+        } else {
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.forEach {
+                uris.add(it)
+            }
+        }
+
+        val clip = intent.clipData
+        if (clip != null) {
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { uris.add(it) }
+            }
+        }
+
+        if (uris.isEmpty() && action == Intent.ACTION_SEND) {
+            val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            if (!sharedText.isNullOrBlank()) {
+                val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
+                createTempTextFileUri(context, subject, sharedText)?.let { uris.add(it) }
+            }
+        }
+
+        return uris.toList()
+    }
+
+    private fun createTempTextFileUri(context: Context, subject: String?, text: String): Uri? {
+        return runCatching {
+            val dir = File(context.cacheDir, "shared_text").apply { if (!exists()) mkdirs() }
+            val safeBase = sanitizeFileName(subject ?: "shared_note").take(40)
+            val file = File(dir, "${safeBase}_${System.currentTimeMillis()}.txt")
+            file.writeText(text, Charsets.UTF_8)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull()
+    }
+
     fun resolveSelectedFile(context: Context, uri: Uri): SelectedFileItem? {
         return runCatching {
             val resolver = context.contentResolver
-            var displayName = "file_${System.currentTimeMillis()}"
+            var displayName: String? = null
             var sizeBytes = 0L
 
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
-                ?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                        if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
-                            displayName = cursor.getString(nameIdx)
-                        }
-                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
-                            sizeBytes = cursor.getLong(sizeIdx)
+            if (uri.scheme.equals("file", ignoreCase = true)) {
+                val file = uri.path?.let { File(it) }
+                if (file != null && file.exists()) {
+                    displayName = file.name
+                    sizeBytes = file.length()
+                }
+            } else {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                    ?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                                displayName = cursor.getString(nameIdx)
+                            }
+                            if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                                sizeBytes = cursor.getLong(sizeIdx)
+                            }
                         }
                     }
-                }
 
-            if (sizeBytes <= 0L) {
-                resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                    if (afd.length > 0L) sizeBytes = afd.length
+                if (sizeBytes <= 0L) {
+                    resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                        if (afd.length > 0L) sizeBytes = afd.length
+                    }
                 }
             }
 
+            val resolvedName = displayName?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                ?: "file_${System.currentTimeMillis()}"
+
             val mimeType = resolver.getType(uri)
-                ?: guessMimeTypeFromName(displayName)
+                ?: guessMimeTypeFromName(resolvedName)
                 ?: "application/octet-stream"
 
-            val category = categorize(mimeType, displayName)
+            val category = categorize(mimeType, resolvedName)
 
             SelectedFileItem(
                 id = UUID.randomUUID().toString(),
                 uri = uri,
-                name = displayName,
+                name = resolvedName,
                 sizeBytes = sizeBytes.coerceAtLeast(0L),
                 mimeType = mimeType,
                 category = category

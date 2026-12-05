@@ -274,7 +274,7 @@ fun RadarScreen(
                         RadarDiscoveryPanel(
                             role = role,
                             localIpAddress = localIpAddress,
-                            queuedFilesCount = queuedFiles.size,
+                            queuedFiles = queuedFiles,
                             is5GhzSupported = is5GhzSupported,
                             onRefresh = onRefreshDiscovery,
                             onOpenManualIp = { showManualIpDialog = true }
@@ -359,7 +359,7 @@ fun RadarScreen(
 private fun RadarDiscoveryPanel(
     role: TransferRole,
     localIpAddress: String?,
-    queuedFilesCount: Int,
+    queuedFiles: List<SelectedFileItem>,
     is5GhzSupported: Boolean,
     onRefresh: () -> Unit,
     onOpenManualIp: () -> Unit
@@ -489,12 +489,39 @@ private fun RadarDiscoveryPanel(
                     }
                 }
 
-                if (queuedFilesCount > 0) {
-                    Text(
-                        text = stringResource(R.string.home_queue_title, queuedFilesCount),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                if (queuedFiles.isNotEmpty()) {
+                    val totalSizeText = FileStorageHelper.formatBytes(queuedFiles.sumOf { it.sizeBytes })
+                    val detailLine = if (queuedFiles.size == 1) {
+                        "${queuedFiles.first().name} • $totalSizeText"
+                    } else {
+                        "${queuedFiles.first().name} + ${queuedFiles.size - 1} فایل دیگر • $totalSizeText"
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("radar_queued_summary")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_queue_title, queuedFiles.size),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = detailLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

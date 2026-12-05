@@ -1,9 +1,11 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,7 +34,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -42,7 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -71,11 +76,16 @@ private data class NavTab(
 )
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            viewModel.handleIncomingShareIntent(intent)
+        }
         setContent {
-            val viewModel: MainViewModel = viewModel()
             val themePreference by viewModel.themePreference.collectAsStateWithLifecycle()
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -84,6 +94,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewModel.handleIncomingShareIntent(intent)
     }
 }
 
@@ -107,6 +123,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val statusError by viewModel.statusError.collectAsStateWithLifecycle()
     val is5GhzSupported by viewModel.is5GhzSupported.collectAsStateWithLifecycle()
     val activeLanesCount by viewModel.activeLanesCount.collectAsStateWithLifecycle()
+    val shareRadarSignal by viewModel.shareRadarSignal.collectAsStateWithLifecycle()
+    var lastHandledShareSignal by rememberSaveable { mutableIntStateOf(0) }
 
     val tabs = listOf(
         NavTab(HomeRoute, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
@@ -122,6 +140,13 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(shareRadarSignal) {
+        if (shareRadarSignal > lastHandledShareSignal) {
+            lastHandledShareSignal = shareRadarSignal
+            navigateToTab(RadarRoute)
         }
     }
 

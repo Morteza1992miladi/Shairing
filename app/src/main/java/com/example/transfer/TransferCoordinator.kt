@@ -100,7 +100,7 @@ class TransferCoordinator(
         _role.value = newRole
         _statusError.value = null
 
-        if (activeControlSocket?.isConnected == true) {
+        if (activeControlSocket?.let { it.isConnected && !it.isClosed } == true) {
             if (newRole == TransferRole.SENDER && queuedFiles.isNotEmpty()) {
                 sendQueuedFiles(queuedFiles)
             }

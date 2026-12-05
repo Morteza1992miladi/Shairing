@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -52,6 +53,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _queuedFiles = MutableStateFlow<List<SelectedFileItem>>(emptyList())
     val queuedFiles: StateFlow<List<SelectedFileItem>> = _queuedFiles.asStateFlow()
 
+    private val _shareRadarSignal = MutableStateFlow(0)
+    val shareRadarSignal: StateFlow<Int> = _shareRadarSignal.asStateFlow()
+
     private val _hasWifiPermission = MutableStateFlow(coordinator.hasWifiPermission())
     val hasWifiPermission: StateFlow<Boolean> = _hasWifiPermission.asStateFlow()
 
@@ -84,6 +88,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val existingUris = _queuedFiles.value.map { it.uri }.toSet()
                 val uniqueNew = resolved.filterNot { it.uri in existingUris }
                 _queuedFiles.value = _queuedFiles.value + uniqueNew
+            }
+        }
+    }
+
+    fun handleIncomingShareIntent(intent: Intent?) {
+        val uris = FileStorageHelper.extractSharedUris(appContext, intent)
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val resolved = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    runCatching {
+                        appContext.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
+                    FileStorageHelper.resolveSelectedFile(appContext, uri)
+                }
+            }
+            if (resolved.isNotEmpty()) {
+                val existingUris = _queuedFiles.value.map { it.uri }.toSet()
+                val uniqueNew = resolved.filterNot { it.uri in existingUris }
+                val updatedQueue = _queuedFiles.value + uniqueNew
+                _queuedFiles.value = updatedQueue
+                _shareRadarSignal.value += 1
+                coordinator.setRoleAndActivate(TransferRole.SENDER, updatedQueue)
             }
         }
     }
