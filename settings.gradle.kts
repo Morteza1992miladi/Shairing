@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "ShetabFile"
+rootProject.name = "SimpleShare"
 
 include(":app")

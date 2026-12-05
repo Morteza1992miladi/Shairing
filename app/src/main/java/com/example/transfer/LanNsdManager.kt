@@ -15,7 +15,7 @@ import java.net.NetworkInterface
 class LanNsdManager(private val context: Context) {
 
     companion object {
-        private const val SERVICE_TYPE = "_shetabfile._tcp."
+        private const val SERVICE_TYPE = "_simpleshare._tcp."
     }
 
     private val nsdManager: NsdManager? =
@@ -41,7 +41,7 @@ class LanNsdManager(private val context: Context) {
         val manager = nsdManager ?: return
 
         val serviceInfo = NsdServiceInfo().apply {
-            serviceName = "Shetab_$deviceName"
+            serviceName = "SimpleShare_$deviceName"
             serviceType = SERVICE_TYPE
             setPort(port)
         }
@@ -85,7 +85,7 @@ class LanNsdManager(private val context: Context) {
             }
 
             override fun onServiceLost(service: NsdServiceInfo) {
-                val cleanName = service.serviceName.removePrefix("Shetab_")
+                val cleanName = service.serviceName.removePrefix("SimpleShare_")
                 _lanPeers.value = _lanPeers.value.filterNot { it.name == cleanName }
             }
 
@@ -115,7 +115,7 @@ class LanNsdManager(private val context: Context) {
 
                 if (hostAddress == _localIpAddress.value) return
 
-                val displayName = serviceInfo.serviceName.removePrefix("Shetab_").ifBlank { "گوشی در شبکه" }
+                val displayName = serviceInfo.serviceName.removePrefix("SimpleShare_").ifBlank { "گوشی در شبکه" }
                 val peer = DiscoveredPeer(
                     id = "lan_$hostAddress:${serviceInfo.port}",
                     name = displayName,

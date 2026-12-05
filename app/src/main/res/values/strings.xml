@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">شتاب فایل</string>
+    <string name="app_name">SimpleShare</string>
     <string name="app_tagline">انتقال فوق‌سریع فایل بین گوشی‌ها بدون اینترنت</string>
 
     <!-- Navigation -->
@@ -38,7 +38,7 @@
     <string name="radar_permission_desc">برای یافتن و اتصال پرسرعت به گوشی مقابل بدون اینترنت، لطفاً دسترسی دستگاه‌های نزدیک را تأیید کنید.</string>
     <string name="radar_permission_grant">اعطای دسترسی</string>
     <string name="radar_peers_found">%1$d دستگاه یافت شد</string>
-    <string name="radar_no_peers">هیچ دستگاهی یافت نشد. مطمئن شوید شتاب فایل در گوشی مقابل باز است و در حالت «دریافت» قرار دارد.</string>
+    <string name="radar_no_peers">هیچ دستگاهی یافت نشد. مطمئن شوید SimpleShare در گوشی مقابل باز است و در حالت «دریافت» قرار دارد.</string>
     <string name="radar_channel_p2p">وای‌فای دایرکت</string>
     <string name="radar_channel_lan">شبکه محلی / هات‌اسپات</string>
     <string name="radar_connecting">در حال برقراری اتصال پرسرعت…</string>
@@ -87,7 +87,7 @@
     <string name="settings_theme_dark">حالت شب (تیره)</string>
     <string name="settings_theme_light">حالت روز (روشن)</string>
     <string name="settings_storage_title">محل ذخیره فایل‌های دریافتی</string>
-    <string name="settings_storage_desc">عکس‌ها در Pictures/ShetabFile، فیلم‌ها و ویدیوها در Movies/ShetabFile و سایر فایل‌ها در Download/ShetabFile ذخیره می‌شوند.</string>
+    <string name="settings_storage_desc">عکس‌ها در Pictures/SimpleShare، فیلم‌ها و ویدیوها در Movies/SimpleShare و سایر فایل‌ها در Download/SimpleShare ذخیره می‌شوند.</string>
     <string name="settings_permissions_title">وضعیت دسترسی‌ها</string>
     <string name="settings_perm_wifi_granted">دسترسی وای‌فای دایرکت فعال است</string>
     <string name="settings_perm_wifi_missing">دسترسی وای‌فای دایرکت نیاز به تأیید دارد</string>
@@ -98,5 +98,5 @@
     <string name="notif_channel_desc">نمایش پیشرفت ارسال و دریافت فایل‌ها در پس‌زمینه</string>
     <string name="notif_title_sending">در حال ارسال %1$s</string>
     <string name="notif_title_receiving">در حال دریافت %1$s</string>
-    <string name="notif_waiting">شتاب فایل آماده انتقال است</string>
+    <string name="notif_waiting">SimpleShare آماده انتقال است</string>
 </resources>

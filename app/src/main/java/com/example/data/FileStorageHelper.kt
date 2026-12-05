@@ -27,7 +27,7 @@ data class IncomingFileDestination(
 
 object FileStorageHelper {
 
-    private const val APP_FOLDER = "ShetabFile"
+    private const val APP_FOLDER = "SimpleShare"
 
     fun resolveSelectedFile(context: Context, uri: Uri): SelectedFileItem? {
         return runCatching {
