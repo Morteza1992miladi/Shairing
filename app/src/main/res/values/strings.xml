@@ -56,6 +56,17 @@
     <string name="dialog_ip_connect">اتصال</string>
     <string name="dialog_cancel">انصراف</string>
 
+    <!-- QR Code Pairing -->
+    <string name="radar_scan_qr_btn">اسکن کد QR</string>
+    <string name="radar_qr_title">اسکن کنید و متصل شوید</string>
+    <string name="radar_qr_receiver_hint">از طرف مقابل بخواهید وارد بخش ارسال شود و کد QR شما را اسکن کند</string>
+    <string name="radar_qr_waiting_ready">در حال آماده‌سازی کد QR اتصال…</string>
+    <string name="radar_qr_scanner_title">اسکن کد QR برای اتصال</string>
+    <string name="radar_qr_scanner_hint">از گیرنده بخواهید بخش «دریافت» را باز کند و کد QR روی صفحه او را اسکن کنید</string>
+    <string name="radar_qr_invalid">کد QR متعلق به SimpleShare نیست</string>
+    <string name="radar_camera_permission_needed">برای اسکن کد QR، دسترسی به دوربین لازم است</string>
+    <string name="radar_qr_nearby_found">%1$d دستگاه نزدیک یافت شد — مشاهده لیست</string>
+
     <!-- Active Transfer -->
     <string name="transfer_sending">در حال ارسال…</string>
     <string name="transfer_receiving">در حال دریافت…</string>

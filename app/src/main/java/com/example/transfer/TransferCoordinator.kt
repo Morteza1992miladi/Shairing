@@ -6,6 +6,7 @@ import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
 import com.example.model.SelectedFileItem
+import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
 import com.example.model.WireHandshake
@@ -65,6 +66,32 @@ class TransferCoordinator(
     ) { p2p, lan ->
         p2p + lan
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    private val qrP2pSnapshot: StateFlow<List<String?>> = combine(
+        wifiDirectManager.p2pGroupNetworkName,
+        wifiDirectManager.p2pGroupPassphrase,
+        wifiDirectManager.p2pGroupOwnerIp,
+        wifiDirectManager.thisDeviceAddress
+    ) { ssid, pass, ownerIp, mac ->
+        listOf(ssid, pass, ownerIp, mac)
+    }.stateIn(scope, SharingStarted.Eagerly, listOf(null, null, null, null))
+
+    val receiverQrPayload: StateFlow<SimpleShareQrPayload> = combine(
+        prefsRepo.deviceNickname,
+        lanNsdManager.localIpAddress,
+        qrP2pSnapshot
+    ) { nickname, lanIp, p2p ->
+        SimpleShareQrPayload(
+            deviceName = nickname.ifBlank { "SimpleShare" },
+            lanIp = lanIp,
+            lanPort = TransferProtocol.PORT_LAN,
+            p2pIp = p2p.getOrNull(2),
+            p2pPort = TransferProtocol.PORT_WIFI_DIRECT,
+            p2pSsid = p2p.getOrNull(0),
+            p2pPass = p2p.getOrNull(1),
+            p2pMac = p2p.getOrNull(3)
+        )
+    }.stateIn(scope, SharingStarted.Eagerly, SimpleShareQrPayload(deviceName = "SimpleShare"))
 
     @Volatile
     private var activeControlSocket: Socket? = null
@@ -208,6 +235,54 @@ class TransferCoordinator(
         _statusError.value = null
         _phase.value = ConnectionPhase.CONNECTING
         connectTcpSocket(cleanIp, port)
+    }
+
+    fun connectByQrCode(rawQrText: String) {
+        val payload = QrConnectionHelper.decodePayload(rawQrText)
+        if (payload == null) {
+            _statusError.value = "کد QR اسکن‌شده مربوط به SimpleShare نیست"
+            return
+        }
+        _statusError.value = null
+        _phase.value = ConnectionPhase.CONNECTING
+
+        scope.launch {
+            val hasP2pEndpoint = !payload.p2pSsid.isNullOrBlank() ||
+                !payload.p2pMac.isNullOrBlank() ||
+                !payload.p2pIp.isNullOrBlank()
+
+            val lanHost = payload.lanIp?.trim()?.takeIf { it.isNotEmpty() }
+            if (lanHost != null && tryConnectTcpSocket(lanHost, payload.lanPort, if (hasP2pEndpoint) 2500 else 7000)) {
+                return@launch
+            }
+
+            val p2pHost = payload.p2pIp?.trim()?.takeIf { it.isNotEmpty() && it != lanHost }
+            if (p2pHost != null && tryConnectTcpSocket(p2pHost, payload.p2pPort, 2500)) {
+                return@launch
+            }
+
+            if (!payload.p2pSsid.isNullOrBlank() || !payload.p2pMac.isNullOrBlank()) {
+                wifiDirectManager.connectByQrCredentials(
+                    ssid = payload.p2pSsid,
+                    passphrase = payload.p2pPass,
+                    fallbackMac = payload.p2pMac
+                ) { initiated ->
+                    if (!initiated) {
+                        _phase.value = ConnectionPhase.ERROR
+                        _statusError.value = if (!wifiDirectManager.hasRequiredPermission()) {
+                            "برای اتصال مستقیم با کد QR، ابتدا دسترسی دستگاه‌های نزدیک را تأیید کنید"
+                        } else {
+                            wifiDirectManager.errorMessage.value
+                                ?: "اتصال به ${payload.deviceName} برقرار نشد"
+                        }
+                    }
+                }
+                return@launch
+            }
+
+            _phase.value = ConnectionPhase.ERROR
+            _statusError.value = "عدم امکان اتصال به ${payload.deviceName}${lanHost?.let { " ($it)" } ?: ""}"
+        }
     }
 
     fun sendQueuedFiles(explicitFiles: List<SelectedFileItem> = emptyList()) {
@@ -391,22 +466,27 @@ class TransferCoordinator(
 
     private fun connectTcpSocket(host: String, port: Int) {
         scope.launch {
-            try {
-                val socket = Socket()
-                TransferProtocol.configureHighSpeedSocket(socket)
-                socket.connect(InetSocketAddress(host, port), 8000)
-                val sessionId = UUID.randomUUID().toString()
-                handleControlSocketConnected(
-                    socket = socket,
-                    sessionId = sessionId,
-                    remoteHostForWorkers = host,
-                    remotePortForWorkers = port
-                )
-            } catch (e: Exception) {
+            if (!tryConnectTcpSocket(host, port, 8000)) {
                 _statusError.value = "عدم امکان اتصال به $host:$port"
                 _phase.value = ConnectionPhase.ERROR
             }
         }
+    }
+
+    private fun tryConnectTcpSocket(host: String, port: Int, timeoutMs: Int): Boolean {
+        return runCatching {
+            val socket = Socket()
+            TransferProtocol.configureHighSpeedSocket(socket)
+            socket.connect(InetSocketAddress(host, port), timeoutMs)
+            val sessionId = UUID.randomUUID().toString()
+            handleControlSocketConnected(
+                socket = socket,
+                sessionId = sessionId,
+                remoteHostForWorkers = host,
+                remotePortForWorkers = port
+            )
+            true
+        }.getOrDefault(false)
     }
 
     private fun handleIncomingAcceptedSocket(socket: Socket) {

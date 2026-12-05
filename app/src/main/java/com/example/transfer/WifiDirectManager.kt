@@ -48,6 +48,18 @@ class WifiDirectManager(private val context: Context) {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    private val _p2pGroupNetworkName = MutableStateFlow<String?>(null)
+    val p2pGroupNetworkName: StateFlow<String?> = _p2pGroupNetworkName.asStateFlow()
+
+    private val _p2pGroupPassphrase = MutableStateFlow<String?>(null)
+    val p2pGroupPassphrase: StateFlow<String?> = _p2pGroupPassphrase.asStateFlow()
+
+    private val _p2pGroupOwnerIp = MutableStateFlow<String?>(null)
+    val p2pGroupOwnerIp: StateFlow<String?> = _p2pGroupOwnerIp.asStateFlow()
+
+    private val _thisDeviceAddress = MutableStateFlow<String?>(null)
+    val thisDeviceAddress: StateFlow<String?> = _thisDeviceAddress.asStateFlow()
+
     private fun check5GhzSupport(): Boolean {
         return runCatching { wifiManager?.is5GHzBandSupported == true }.getOrDefault(false)
     }
@@ -76,6 +88,19 @@ class WifiDirectManager(private val context: Context) {
                         requestConnectionInfo()
                     } else {
                         _connectionInfo.value = null
+                        _p2pGroupOwnerIp.value = null
+                    }
+                }
+
+                WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION -> {
+                    val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_DEVICE, WifiP2pDevice::class.java)
+                    } else {
+                        intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_DEVICE)
+                    }
+                    val addr = device?.deviceAddress?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" }
+                    if (addr != null) {
+                        _thisDeviceAddress.value = addr
                     }
                 }
             }
@@ -148,13 +173,25 @@ class WifiDirectManager(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     fun createReceiverGroup() {
-        if (!hasRequiredPermission() || manager == null || channel == null) return
+        val mgr = manager ?: return
+        val ch = channel ?: return
+        if (!hasRequiredPermission()) return
         _errorMessage.value = null
-        manager.requestGroupInfo(channel) { existingGroup ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                mgr.requestDeviceInfo(ch) { device ->
+                    val addr = device?.deviceAddress?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" }
+                    if (addr != null) {
+                        _thisDeviceAddress.value = addr
+                    }
+                }
+            }
+        }
+        mgr.requestGroupInfo(ch) { existingGroup ->
             if (existingGroup == null) {
-                manager.createGroup(channel, object : WifiP2pManager.ActionListener {
+                mgr.createGroup(ch, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
-                        requestConnectionInfo()
+                        requestGroupAndConnectionInfo()
                     }
 
                     override fun onFailure(reason: Int) {
@@ -162,9 +199,21 @@ class WifiDirectManager(private val context: Context) {
                     }
                 })
             } else {
+                _p2pGroupNetworkName.value = existingGroup.networkName
+                _p2pGroupPassphrase.value = existingGroup.passphrase
                 requestConnectionInfo()
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun requestGroupAndConnectionInfo() {
+        if (!hasRequiredPermission() || manager == null || channel == null) return
+        manager.requestGroupInfo(channel) { group ->
+            _p2pGroupNetworkName.value = group?.networkName
+            _p2pGroupPassphrase.value = group?.passphrase
+        }
+        requestConnectionInfo()
     }
 
     @SuppressLint("MissingPermission")
@@ -224,6 +273,54 @@ class WifiDirectManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
+    fun connectByQrCredentials(
+        ssid: String?,
+        passphrase: String?,
+        fallbackMac: String?,
+        onInitiated: (Boolean) -> Unit = {}
+    ) {
+        if (!hasRequiredPermission() || manager == null || channel == null) {
+            onInitiated(false)
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !ssid.isNullOrBlank() && !passphrase.isNullOrBlank()) {
+            val directConfig = runCatching {
+                WifiP2pConfig.Builder()
+                    .setNetworkName(ssid)
+                    .setPassphrase(passphrase)
+                    .build()
+            }.getOrNull()
+
+            if (directConfig != null) {
+                manager.connect(channel, directConfig, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() {
+                        onInitiated(true)
+                    }
+
+                    override fun onFailure(reason: Int) {
+                        val validMac = fallbackMac?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" }
+                        if (validMac != null) {
+                            connectToPeer(validMac, onInitiated)
+                        } else {
+                            _errorMessage.value = "برقراری اتصال مستقیم وای‌فای ناموفق بود (کد $reason)"
+                            onInitiated(false)
+                        }
+                    }
+                })
+                return
+            }
+        }
+
+        val validMac = fallbackMac?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" }
+        if (validMac != null) {
+            connectToPeer(validMac, onInitiated)
+        } else {
+            onInitiated(false)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
     fun disconnect() {
         val mgr = manager ?: return
         val ch = channel ?: return
@@ -232,6 +329,9 @@ class WifiDirectManager(private val context: Context) {
             mgr.removeGroup(ch, null)
         }
         _connectionInfo.value = null
+        _p2pGroupNetworkName.value = null
+        _p2pGroupPassphrase.value = null
+        _p2pGroupOwnerIp.value = null
     }
 
     @SuppressLint("MissingPermission")
@@ -257,6 +357,7 @@ class WifiDirectManager(private val context: Context) {
         if (!hasRequiredPermission() || manager == null || channel == null) return
         manager.requestConnectionInfo(channel) { info ->
             _connectionInfo.value = info
+            _p2pGroupOwnerIp.value = info?.groupOwnerAddress?.hostAddress
         }
     }
 

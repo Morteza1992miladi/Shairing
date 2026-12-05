@@ -1,13 +1,17 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +41,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Smartphone
@@ -76,28 +81,37 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.FileStorageHelper
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
 import com.example.model.SelectedFileItem
+import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferBatchFileItem
 import com.example.model.TransferItemStatus
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
+import com.example.transfer.QrConnectionHelper
 import com.example.ui.components.AnimatedSonarRadar
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
+import com.example.ui.components.QrScannerDialog
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RadarScreen(
@@ -109,6 +123,7 @@ fun RadarScreen(
     connectedPeerName: String?,
     progress: TransferProgressState,
     localIpAddress: String?,
+    receiverQrPayload: SimpleShareQrPayload,
     statusError: String?,
     is5GhzSupported: Boolean,
     activeLanesCount: Int,
@@ -117,6 +132,7 @@ fun RadarScreen(
     onRefreshDiscovery: () -> Unit,
     onConnectPeer: (DiscoveredPeer) -> Unit,
     onConnectManualIp: (String) -> Unit,
+    onConnectQrCode: (String) -> Unit,
     onAddUris: (List<Uri>) -> Unit,
     onAddAndSendUris: (List<Uri>) -> Unit,
     onRemoveQueuedFile: (String) -> Unit,
@@ -128,7 +144,23 @@ fun RadarScreen(
     onGoToHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var showManualIpDialog by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showQrScanner = true
+        } else {
+            Toast.makeText(
+                context,
+                context.getString(R.string.radar_camera_permission_needed),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     val wifiPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -300,10 +332,22 @@ fun RadarScreen(
                         RadarDiscoveryPanel(
                             role = role,
                             localIpAddress = localIpAddress,
+                            receiverQrPayload = receiverQrPayload,
                             queuedFiles = queuedFiles,
                             is5GhzSupported = is5GhzSupported,
                             onRefresh = onRefreshDiscovery,
-                            onOpenManualIp = { showManualIpDialog = true }
+                            onOpenManualIp = { showManualIpDialog = true },
+                            onOpenQrScanner = {
+                                val hasCam = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.CAMERA
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasCam) {
+                                    showQrScanner = true
+                                } else {
+                                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                }
+                            }
                         )
                     }
                 }
@@ -478,16 +522,29 @@ fun RadarScreen(
             }
         )
     }
+
+    if (showQrScanner) {
+        QrScannerDialog(
+            discoveredPeersCount = discoveredPeers.size,
+            onQrScanned = { rawText ->
+                showQrScanner = false
+                onConnectQrCode(rawText)
+            },
+            onDismiss = { showQrScanner = false }
+        )
+    }
 }
 
 @Composable
 private fun RadarDiscoveryPanel(
     role: TransferRole,
     localIpAddress: String?,
+    receiverQrPayload: SimpleShareQrPayload,
     queuedFiles: List<SelectedFileItem>,
     is5GhzSupported: Boolean,
     onRefresh: () -> Unit,
-    onOpenManualIp: () -> Unit
+    onOpenManualIp: () -> Unit,
+    onOpenQrScanner: () -> Unit
 ) {
     val accent = if (role == TransferRole.SENDER) ElectricCyan else EmeraldSurge
     val secondary = if (role == TransferRole.SENDER) EmeraldSurge else ElectricCyan
@@ -534,7 +591,7 @@ private fun RadarDiscoveryPanel(
                 isScanning = true,
                 accentColor = accent,
                 secondaryColor = secondary,
-                modifier = Modifier.size(190.dp)
+                modifier = Modifier.size(if (role == TransferRole.RECEIVER) 118.dp else 172.dp)
             )
 
             Text(
@@ -549,43 +606,23 @@ private fun RadarDiscoveryPanel(
             )
 
             if (role == TransferRole.RECEIVER) {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.WifiTethering,
-                                contentDescription = null,
-                                tint = EmeraldSurge,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.radar_wifi_direct_ready),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                        if (!localIpAddress.isNullOrBlank()) {
-                            LtrMetricText(
-                                text = "IP: $localIpAddress",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
+                ReceiverQrCard(
+                    payload = receiverQrPayload,
+                    localIpAddress = localIpAddress
+                )
             } else {
+                Button(
+                    onClick = onOpenQrScanner,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("scan_qr_button")
+                ) {
+                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.radar_scan_qr_btn))
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -599,9 +636,9 @@ private fun RadarDiscoveryPanel(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.radar_scan_again))
+                        Text(stringResource(R.string.radar_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Button(
+                    OutlinedButton(
                         onClick = onOpenManualIp,
                         modifier = Modifier
                             .weight(1f)
@@ -610,7 +647,7 @@ private fun RadarDiscoveryPanel(
                     ) {
                         Icon(Icons.Rounded.Lan, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.radar_connect_ip_btn))
+                        Text(stringResource(R.string.radar_connect_ip_btn), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -649,6 +686,157 @@ private fun RadarDiscoveryPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReceiverQrCard(
+    payload: SimpleShareQrPayload,
+    localIpAddress: String?
+) {
+    val hasEndpoint = !payload.lanIp.isNullOrBlank() ||
+        !payload.p2pIp.isNullOrBlank() ||
+        (!payload.p2pSsid.isNullOrBlank() && !payload.p2pPass.isNullOrBlank()) ||
+        (!payload.p2pMac.isNullOrBlank() && payload.p2pMac != "02:00:00:00:00:00")
+
+    val qrContent = remember(payload) {
+        if (hasEndpoint) QrConnectionHelper.encodePayload(payload) else ""
+    }
+    var qrBitmap by remember(qrContent) { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(qrContent) {
+        qrBitmap = if (qrContent.isNotEmpty()) {
+            withContext(Dispatchers.Default) {
+                QrConnectionHelper.generateQrBitmap(qrContent, 560)
+            }
+        } else {
+            null
+        }
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, EmeraldSurge.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("receiver_qr_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.radar_qr_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = EmeraldSurge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(196.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = qrBitmap
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = stringResource(R.string.radar_qr_title),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("receiver_qr_image")
+                        )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = EmeraldSurge,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.radar_qr_waiting_ready),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF334155),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = payload.deviceName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold
+            )
+
+            if (!payload.p2pSsid.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.WifiTethering,
+                        contentDescription = null,
+                        tint = EmeraldSurge,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    LtrMetricText(
+                        text = payload.p2pSsid,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.WifiTethering,
+                        contentDescription = null,
+                        tint = EmeraldSurge,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.radar_wifi_direct_ready),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+
+            if (!localIpAddress.isNullOrBlank()) {
+                LtrMetricText(
+                    text = "IP: $localIpAddress",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.radar_qr_receiver_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

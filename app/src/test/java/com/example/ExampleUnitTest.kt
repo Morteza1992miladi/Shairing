@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.FileStorageHelper
 import com.example.model.FileCategory
+import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferBatchFileItem
 import com.example.model.TransferItemStatus
 import com.example.model.TransferProgressState
@@ -9,9 +10,12 @@ import com.example.model.WireBatchManifest
 import com.example.model.WireHandshake
 import com.example.model.WireManifestItem
 import com.example.model.WireSliceHeader
+import com.example.transfer.QrConnectionHelper
 import com.example.transfer.TransferProtocol
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExampleUnitTest {
@@ -98,5 +102,30 @@ class ExampleUnitTest {
         assertEquals(TransferItemStatus.DONE, state.batchFiles[0].status)
         assertEquals(TransferItemStatus.IN_PROGRESS, state.batchFiles[4].status)
         assertEquals(TransferItemStatus.WAITING, state.batchFiles[14].status)
+    }
+
+    @Test
+    fun `qr connection payload encode and decode round trip plus ip fallback`() {
+        val original = SimpleShareQrPayload(
+            deviceName = "Xiaomi 11T Pro",
+            lanIp = "192.168.1.24",
+            lanPort = 8989,
+            p2pIp = "192.168.49.1",
+            p2pPort = 8988,
+            p2pSsid = "DIRECT-xy-SimpleShare",
+            p2pPass = "pass1234",
+            p2pMac = "aa:bb:cc:dd:ee:ff"
+        )
+        val encoded = QrConnectionHelper.encodePayload(original)
+        val decoded = QrConnectionHelper.decodePayload(encoded)
+        assertEquals(original, decoded)
+
+        val ipOnly = QrConnectionHelper.decodePayload("192.168.43.1:8990")
+        assertNotNull(ipOnly)
+        assertEquals("192.168.43.1", ipOnly?.lanIp)
+        assertEquals(8990, ipOnly?.lanPort)
+
+        assertNull(QrConnectionHelper.decodePayload("https://example.com"))
+        assertNull(QrConnectionHelper.decodePayload("999.168.1.1"))
     }
 }

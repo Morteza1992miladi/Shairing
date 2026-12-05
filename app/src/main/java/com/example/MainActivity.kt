@@ -120,6 +120,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val connectedPeerName by viewModel.connectedPeerName.collectAsStateWithLifecycle()
     val transferProgress by viewModel.transferProgress.collectAsStateWithLifecycle()
     val localIpAddress by viewModel.localIpAddress.collectAsStateWithLifecycle()
+    val receiverQrPayload by viewModel.receiverQrPayload.collectAsStateWithLifecycle()
     val statusError by viewModel.statusError.collectAsStateWithLifecycle()
     val is5GhzSupported by viewModel.is5GhzSupported.collectAsStateWithLifecycle()
     val activeLanesCount by viewModel.activeLanesCount.collectAsStateWithLifecycle()
@@ -250,6 +251,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             connectedPeerName = connectedPeerName,
                             progress = transferProgress,
                             localIpAddress = localIpAddress,
+                            receiverQrPayload = receiverQrPayload,
                             statusError = statusError,
                             is5GhzSupported = is5GhzSupported,
                             activeLanesCount = activeLanesCount,
@@ -264,6 +266,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             onRefreshDiscovery = viewModel::refreshDiscovery,
                             onConnectPeer = viewModel::connectToPeer,
                             onConnectManualIp = viewModel::connectByManualIp,
+                            onConnectQrCode = viewModel::connectByQrCode,
                             onAddUris = viewModel::addPickedUris,
                             onAddAndSendUris = { uris ->
                                 viewModel.addPickedUris(uris, autoSendIfConnected = true)

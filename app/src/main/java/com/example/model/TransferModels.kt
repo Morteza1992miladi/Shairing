@@ -147,3 +147,17 @@ data class WireSliceHeader(
     val sliceIndex: Int,
     val totalSlices: Int
 )
+
+@Serializable
+data class SimpleShareQrPayload(
+    val app: String = "SimpleShare",
+    val version: Int = 1,
+    val deviceName: String,
+    val lanIp: String? = null,
+    val lanPort: Int = 8989,
+    val p2pIp: String? = null,
+    val p2pPort: Int = 8988,
+    val p2pSsid: String? = null,
+    val p2pPass: String? = null,
+    val p2pMac: String? = null
+)

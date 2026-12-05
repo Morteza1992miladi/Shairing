@@ -10,6 +10,7 @@ import com.example.data.FileStorageHelper
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.SelectedFileItem
+import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferHistoryRecord
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
@@ -49,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isWifiP2pEnabled: StateFlow<Boolean> = coordinator.wifiDirectManager.isP2pEnabled
     val is5GhzSupported: StateFlow<Boolean> = coordinator.wifiDirectManager.is5GhzSupported
     val activeLanesCount: StateFlow<Int> = coordinator.activeLanesCount
+    val receiverQrPayload: StateFlow<SimpleShareQrPayload> = coordinator.receiverQrPayload
 
     val queuedFiles: StateFlow<List<SelectedFileItem>> = coordinator.queuedFiles
 
@@ -132,6 +134,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun connectByManualIp(ip: String) {
         coordinator.connectByManualIp(ipAddress = ip)
+    }
+
+    fun connectByQrCode(rawQrText: String) {
+        coordinator.connectByQrCode(rawQrText)
     }
 
     fun sendQueuedNow() {
