@@ -1,0 +1,929 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.FileStorageHelper
+import com.example.model.ConnectionPhase
+import com.example.model.DiscoveredPeer
+import com.example.model.PeerChannel
+import com.example.model.SelectedFileItem
+import com.example.model.TransferProgressState
+import com.example.model.TransferRole
+import com.example.ui.components.AnimatedSonarRadar
+import com.example.ui.components.LtrMetricText
+import com.example.ui.theme.CoralAlert
+import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.EmeraldSurge
+
+@Composable
+fun RadarScreen(
+    role: TransferRole,
+    phase: ConnectionPhase,
+    hasWifiPermission: Boolean,
+    discoveredPeers: List<DiscoveredPeer>,
+    queuedFiles: List<SelectedFileItem>,
+    connectedPeerName: String?,
+    progress: TransferProgressState,
+    localIpAddress: String?,
+    statusError: String?,
+    onPermissionResult: () -> Unit,
+    onSwitchRole: (TransferRole) -> Unit,
+    onRefreshDiscovery: () -> Unit,
+    onConnectPeer: (DiscoveredPeer) -> Unit,
+    onConnectManualIp: (String) -> Unit,
+    onAddUris: (List<Uri>) -> Unit,
+    onSendQueuedNow: () -> Unit,
+    onCancelTransfer: () -> Unit,
+    onResetCompleted: () -> Unit,
+    onDisconnect: () -> Unit,
+    onGoToHistory: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showManualIpDialog by remember { mutableStateOf(false) }
+
+    val wifiPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        onPermissionResult()
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) onAddUris(uris)
+    }
+
+    val requiredWifiPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.NEARBY_WIFI_DEVICES
+    } else {
+        Manifest.permission.ACCESS_FINE_LOCATION
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Role Selector (Sender vs Receiver)
+        item {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SegmentedButton(
+                    selected = role == TransferRole.SENDER,
+                    onClick = { onSwitchRole(TransferRole.SENDER) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    modifier = Modifier.testTag("role_sender_tab")
+                ) {
+                    Text(stringResource(R.string.radar_mode_send))
+                }
+                SegmentedButton(
+                    selected = role == TransferRole.RECEIVER,
+                    onClick = { onSwitchRole(TransferRole.RECEIVER) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    modifier = Modifier.testTag("role_receiver_tab")
+                ) {
+                    Text(stringResource(R.string.radar_mode_receive))
+                }
+            }
+        }
+
+        // Runtime Wi-Fi Direct Permission Card (when missing)
+        if (!hasWifiPermission) {
+            item {
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.radar_permission_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        Text(
+                            text = stringResource(R.string.radar_permission_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.88f)
+                        )
+                        Button(
+                            onClick = {
+                                wifiPermissionLauncher.launch(requiredWifiPermission)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            modifier = Modifier.testTag("grant_wifi_permission_button")
+                        ) {
+                            Text(stringResource(R.string.radar_permission_grant))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Error Banner
+        if (!statusError.isNullOrBlank()) {
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = CoralAlert.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, CoralAlert.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = CoralAlert)
+                        Text(
+                            text = statusError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        // Main Animated Phase Content
+        item {
+            AnimatedContent(
+                targetState = phase,
+                label = "transfer_phase"
+            ) { currentPhase ->
+                when (currentPhase) {
+                    ConnectionPhase.TRANSFERRING -> {
+                        LiveTransferCard(
+                            progress = progress,
+                            onCancel = onCancelTransfer
+                        )
+                    }
+
+                    ConnectionPhase.COMPLETED -> {
+                        TransferCompletedCard(
+                            progress = progress,
+                            onDone = onResetCompleted,
+                            onOpenHistory = onGoToHistory
+                        )
+                    }
+
+                    ConnectionPhase.CONNECTED -> {
+                        ConnectedReadyCard(
+                            peerName = connectedPeerName ?: "گوشی مقابل",
+                            queuedFiles = queuedFiles,
+                            onPickFiles = { filePickerLauncher.launch(arrayOf("*/*")) },
+                            onSendNow = onSendQueuedNow,
+                            onDisconnect = onDisconnect
+                        )
+                    }
+
+                    ConnectionPhase.CONNECTING -> {
+                        ConnectingCard(onCancel = onDisconnect)
+                    }
+
+                    else -> {
+                        RadarDiscoveryPanel(
+                            role = role,
+                            localIpAddress = localIpAddress,
+                            queuedFilesCount = queuedFiles.size,
+                            onRefresh = onRefreshDiscovery,
+                            onOpenManualIp = { showManualIpDialog = true }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Discovered Peers List (visible in Sender mode before connection)
+        if (role == TransferRole.SENDER &&
+            phase != ConnectionPhase.TRANSFERRING &&
+            phase != ConnectionPhase.CONNECTED &&
+            phase != ConnectionPhase.COMPLETED
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (discoveredPeers.isNotEmpty()) {
+                            stringResource(R.string.radar_peers_found, discoveredPeers.size)
+                        } else {
+                            stringResource(R.string.radar_scanning)
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = onRefreshDiscovery,
+                        modifier = Modifier.testTag("radar_refresh_button")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.radar_scan_again))
+                    }
+                }
+            }
+
+            if (discoveredPeers.isEmpty()) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.radar_no_peers),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(20.dp)
+                        )
+                    }
+                }
+            } else {
+                items(discoveredPeers, key = { it.id }) { peer ->
+                    PeerCard(
+                        peer = peer,
+                        onClick = { onConnectPeer(peer) }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showManualIpDialog) {
+        ManualIpConnectDialog(
+            onDismiss = { showManualIpDialog = false },
+            onConnect = { ip ->
+                showManualIpDialog = false
+                onConnectManualIp(ip)
+            }
+        )
+    }
+}
+
+@Composable
+private fun RadarDiscoveryPanel(
+    role: TransferRole,
+    localIpAddress: String?,
+    queuedFilesCount: Int,
+    onRefresh: () -> Unit,
+    onOpenManualIp: () -> Unit
+) {
+    val accent = if (role == TransferRole.SENDER) ElectricCyan else EmeraldSurge
+    val secondary = if (role == TransferRole.SENDER) EmeraldSurge else ElectricCyan
+
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            AnimatedSonarRadar(
+                isScanning = true,
+                accentColor = accent,
+                secondaryColor = secondary,
+                modifier = Modifier.size(190.dp)
+            )
+
+            Text(
+                text = if (role == TransferRole.SENDER) {
+                    stringResource(R.string.radar_scanning)
+                } else {
+                    stringResource(R.string.radar_waiting_sender)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+
+            if (role == TransferRole.RECEIVER) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.WifiTethering,
+                                contentDescription = null,
+                                tint = EmeraldSurge,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.radar_wifi_direct_ready),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                        if (!localIpAddress.isNullOrBlank()) {
+                            LtrMetricText(
+                                text = "IP: $localIpAddress",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onRefresh,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("radar_panel_refresh_button")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.radar_scan_again))
+                    }
+                    Button(
+                        onClick = onOpenManualIp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("manual_ip_button")
+                    ) {
+                        Icon(Icons.Rounded.Lan, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.radar_connect_ip_btn))
+                    }
+                }
+
+                if (queuedFilesCount > 0) {
+                    Text(
+                        text = stringResource(R.string.home_queue_title, queuedFilesCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeerCard(
+    peer: DiscoveredPeer,
+    onClick: () -> Unit
+) {
+    val isP2p = peer.channel == PeerChannel.WIFI_DIRECT
+    val badgeColor = if (isP2p) ElectricCyan else EmeraldSurge
+
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.4f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .testTag("peer_card_${peer.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(badgeColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isP2p) Icons.Rounded.Wifi else Icons.Rounded.Smartphone,
+                    contentDescription = null,
+                    tint = badgeColor
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = peer.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isP2p) stringResource(R.string.radar_channel_p2p) else stringResource(R.string.radar_channel_lan),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = badgeColor
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = stringResource(R.string.dialog_ip_connect),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectingCard(onCancel: () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = stringResource(R.string.radar_connecting),
+                style = MaterialTheme.typography.titleMedium
+            )
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.dialog_cancel), color = CoralAlert)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectedReadyCard(
+    peerName: String,
+    queuedFiles: List<SelectedFileItem>,
+    onPickFiles: () -> Unit,
+    onSendNow: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, EmeraldSurge.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = EmeraldSurge.copy(alpha = 0.16f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(EmeraldSurge)
+                    )
+                    Text(
+                        text = stringResource(R.string.radar_connected_to, peerName),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = EmeraldSurge
+                    )
+                }
+            }
+
+            if (queuedFiles.isNotEmpty()) {
+                val totalBytes = queuedFiles.sumOf { it.sizeBytes }
+                LtrMetricText(
+                    text = "${queuedFiles.size} فایل  •  ${FileStorageHelper.formatBytes(totalBytes)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Button(
+                    onClick = onSendNow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("connected_send_now_button")
+                ) {
+                    Icon(Icons.Rounded.Send, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.radar_send_now, queuedFiles.size))
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.radar_pick_files_first),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Button(
+                    onClick = onPickFiles,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("connected_pick_files_button")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.home_pick_any))
+                }
+            }
+
+            OutlinedButton(
+                onClick = onDisconnect,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.LinkOff, contentDescription = null, tint = CoralAlert)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.radar_disconnect), color = CoralAlert)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveTransferCard(
+    progress: TransferProgressState,
+    onCancel: () -> Unit
+) {
+    val accent = if (progress.isSending) ElectricCyan else EmeraldSurge
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (progress.isSending) Icons.Rounded.Send else Icons.Rounded.Download,
+                        contentDescription = null,
+                        tint = accent
+                    )
+                    Text(
+                        text = if (progress.isSending) {
+                            stringResource(R.string.transfer_sending)
+                        } else {
+                            stringResource(R.string.transfer_receiving)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = accent
+                    )
+                }
+
+                Text(
+                    text = stringResource(
+                        R.string.transfer_files_progress,
+                        progress.currentFileIndex.coerceAtLeast(1),
+                        progress.totalFiles.coerceAtLeast(1)
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Speedometer Hero Box
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                accent.copy(alpha = 0.14f),
+                                MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        )
+                    )
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Speed,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.transfer_speed_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        LtrMetricText(
+                            text = FileStorageHelper.formatSpeed(progress.speedBytesPerSec),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = stringResource(R.string.transfer_remaining_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = FileStorageHelper.formatEta(progress.etaSeconds),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = progress.currentFileName,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                LinearProgressIndicator(
+                    progress = { progress.overallProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp),
+                    color = accent,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    strokeCap = StrokeCap.Round
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    LtrMetricText(
+                        text = "${FileStorageHelper.formatBytes(progress.bytesTransferred)} / ${FileStorageHelper.formatBytes(progress.totalBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LtrMetricText(
+                        text = "${(progress.overallProgress * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accent,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("cancel_transfer_button"),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = CoralAlert)
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.transfer_cancel_btn))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransferCompletedCard(
+    progress: TransferProgressState,
+    onDone: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, EmeraldSurge.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(EmeraldSurge.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = EmeraldSurge,
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.transfer_completed),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            LtrMetricText(
+                text = "${progress.totalFiles} فایل  •  ${FileStorageHelper.formatBytes(progress.totalBytes)}  •  ${FileStorageHelper.formatSpeed(progress.speedBytesPerSec)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenHistory,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(stringResource(R.string.nav_history))
+                }
+                Button(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("transfer_done_button")
+                ) {
+                    Text(stringResource(R.string.transfer_done_btn))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualIpConnectDialog(
+    onDismiss: () -> Unit,
+    onConnect: (String) -> Unit
+) {
+    var ipText by remember { mutableStateOf("192.168.") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_ip_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.dialog_ip_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = ipText,
+                    onValueChange = { ipText = it },
+                    placeholder = { Text(stringResource(R.string.dialog_ip_hint)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("manual_ip_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConnect(ipText) },
+                enabled = ipText.isNotBlank(),
+                modifier = Modifier.testTag("manual_ip_confirm_button")
+            ) {
+                Text(stringResource(R.string.dialog_ip_connect))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_cancel))
+            }
+        }
+    )
+}

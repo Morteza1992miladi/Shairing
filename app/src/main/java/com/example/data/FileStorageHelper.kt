@@ -1,0 +1,253 @@
+package com.example.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import com.example.model.FileCategory
+import com.example.model.SelectedFileItem
+import java.io.File
+import java.io.OutputStream
+import java.text.DecimalFormat
+import java.util.UUID
+import kotlin.math.roundToLong
+
+data class IncomingFileDestination(
+    val uri: Uri,
+    val outputStream: OutputStream,
+    val finalizeFile: () -> Unit,
+    val discardFile: () -> Unit
+)
+
+object FileStorageHelper {
+
+    private const val APP_FOLDER = "ShetabFile"
+
+    fun resolveSelectedFile(context: Context, uri: Uri): SelectedFileItem? {
+        return runCatching {
+            val resolver = context.contentResolver
+            var displayName = "file_${System.currentTimeMillis()}"
+            var sizeBytes = 0L
+
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                            displayName = cursor.getString(nameIdx)
+                        }
+                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                            sizeBytes = cursor.getLong(sizeIdx)
+                        }
+                    }
+                }
+
+            if (sizeBytes <= 0L) {
+                resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                    if (afd.length > 0L) sizeBytes = afd.length
+                }
+            }
+
+            val mimeType = resolver.getType(uri)
+                ?: guessMimeTypeFromName(displayName)
+                ?: "application/octet-stream"
+
+            val category = categorize(mimeType, displayName)
+
+            SelectedFileItem(
+                id = UUID.randomUUID().toString(),
+                uri = uri,
+                name = displayName,
+                sizeBytes = sizeBytes.coerceAtLeast(0L),
+                mimeType = mimeType,
+                category = category
+            )
+        }.getOrNull()
+    }
+
+    fun createIncomingDestination(
+        context: Context,
+        rawFileName: String,
+        mimeType: String,
+        category: FileCategory
+    ): IncomingFileDestination {
+        val safeName = sanitizeFileName(rawFileName)
+        val resolvedMime = mimeType.ifBlank { guessMimeTypeFromName(safeName) ?: "application/octet-stream" }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val (collection, relativeDir) = when (category) {
+                FileCategory.IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
+                FileCategory.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/$APP_FOLDER"
+                FileCategory.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MUSIC}/$APP_FOLDER"
+                else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/$APP_FOLDER"
+            }
+
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                put(MediaStore.MediaColumns.MIME_TYPE, resolvedMime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+
+            val resolver = context.contentResolver
+            val insertedUri = resolver.insert(collection, values)
+            if (insertedUri != null) {
+                val stream = resolver.openOutputStream(insertedUri)
+                if (stream != null) {
+                    return IncomingFileDestination(
+                        uri = insertedUri,
+                        outputStream = stream,
+                        finalizeFile = {
+                            runCatching {
+                                val doneValues = ContentValues().apply {
+                                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                }
+                                resolver.update(insertedUri, doneValues, null, null)
+                            }
+                        },
+                        discardFile = {
+                            runCatching { resolver.delete(insertedUri, null, null) }
+                        }
+                    )
+                } else {
+                    runCatching { resolver.delete(insertedUri, null, null) }
+                }
+            }
+        }
+
+        // Fallback for API 24-28 (Zero storage permissions via app external files dir + FileProvider)
+        val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APP_FOLDER)
+        if (!baseDir.exists()) baseDir.mkdirs()
+        val targetFile = uniqueFile(baseDir, safeName)
+        val outputStream = targetFile.outputStream()
+        val contentUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            targetFile
+        )
+
+        return IncomingFileDestination(
+            uri = contentUri,
+            outputStream = outputStream,
+            finalizeFile = { /* File already written to disk */ },
+            discardFile = { runCatching { targetFile.delete() } }
+        )
+    }
+
+    fun openReceivedFile(context: Context, uriString: String, mimeType: String): Boolean {
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType.ifBlank { "*/*" })
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun shareFile(context: Context, uriString: String, mimeType: String): Boolean {
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType.ifBlank { "*/*" }
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(intent, "اشتراک‌گذاری فایل").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun categorize(mimeType: String, fileName: String): FileCategory {
+        val lowerMime = mimeType.lowercase()
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when {
+            lowerMime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "gif", "heic") -> FileCategory.IMAGE
+            lowerMime.startsWith("video/") || ext in setOf("mp4", "mkv", "mov", "avi", "webm", "3gp") -> FileCategory.VIDEO
+            lowerMime.startsWith("audio/") || ext in setOf("mp3", "wav", "aac", "flac", "ogg", "m4a") -> FileCategory.AUDIO
+            ext in setOf("zip", "rar", "7z", "tar", "gz") || lowerMime.contains("zip") || lowerMime.contains("compressed") -> FileCategory.ARCHIVE
+            lowerMime.startsWith("text/") || lowerMime.contains("pdf") || lowerMime.contains("document") ||
+                ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv") -> FileCategory.DOCUMENT
+            else -> FileCategory.OTHER
+        }
+    }
+
+    fun formatBytes(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return "${DecimalFormat("0.#").format(kb)} KB"
+        val mb = kb / 1024.0
+        if (mb < 1024.0) return "${DecimalFormat("0.##").format(mb)} MB"
+        val gb = mb / 1024.0
+        return "${DecimalFormat("0.##").format(gb)} GB"
+    }
+
+    fun formatSpeed(bytesPerSec: Double): String {
+        if (bytesPerSec <= 0.0) return "0 MB/s"
+        val mbPerSec = bytesPerSec / (1024.0 * 1024.0)
+        return if (mbPerSec >= 1.0) {
+            "${DecimalFormat("0.0").format(mbPerSec)} MB/s"
+        } else {
+            val kbPerSec = bytesPerSec / 1024.0
+            "${DecimalFormat("0").format(kbPerSec)} KB/s"
+        }
+    }
+
+    fun formatEta(seconds: Long): String {
+        if (seconds <= 0L) return "چند لحظه"
+        val mins = seconds / 60L
+        val secs = seconds % 60L
+        return when {
+            mins >= 60L -> "${mins / 60} ساعت و ${mins % 60} دقیقه"
+            mins > 0L -> "$mins دقیقه و $secs ثانیه"
+            else -> "$secs ثانیه"
+        }
+    }
+
+    fun formatRelativeTime(timestampMillis: Long): String {
+        val diffSec = ((System.currentTimeMillis() - timestampMillis) / 1000L).coerceAtLeast(0L)
+        return when {
+            diffSec < 60L -> "لحظاتی پیش"
+            diffSec < 3600L -> "${diffSec / 60} دقیقه پیش"
+            diffSec < 86400L -> "${diffSec / 3600} ساعت پیش"
+            else -> "${(diffSec / 86400.0).roundToLong()} روز پیش"
+        }
+    }
+
+    private fun guessMimeTypeFromName(name: String): String? {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext.isEmpty()) return null
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+    }
+
+    private fun sanitizeFileName(name: String): String {
+        val cleaned = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+        return cleaned.ifEmpty { "file_${System.currentTimeMillis()}" }
+    }
+
+    private fun uniqueFile(dir: File, name: String): File {
+        var candidate = File(dir, name)
+        if (!candidate.exists()) return candidate
+        val dotIdx = name.lastIndexOf('.')
+        val base = if (dotIdx > 0) name.substring(0, dotIdx) else name
+        val ext = if (dotIdx > 0) name.substring(dotIdx) else ""
+        var count = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "${base}_$count$ext")
+            count++
+        }
+        return candidate
+    }
+}

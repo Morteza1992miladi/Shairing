@@ -1,0 +1,6 @@
+{
+  "name": "شتاب فایل",
+  "description": "انتقال پرسرعت فایل، ویدیو، فیلم و تصویر بین دو گوشی اندرویدی با وای‌فای دایرکت و شبکه محلی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

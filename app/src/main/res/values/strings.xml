@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">شتاب فایل</string>
+    <string name="app_tagline">انتقال فوق‌سریع فایل بین گوشی‌ها بدون اینترنت</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">خانه</string>
+    <string name="nav_radar">رادار اتصال</string>
+    <string name="nav_history">فایل‌ها</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Home Screen -->
+    <string name="home_device_badge">دستگاه شما: %1$s</string>
+    <string name="home_send_title">ارسال فایل</string>
+    <string name="home_send_subtitle">فیلم، ویدیو، عکس و هر فایلی</string>
+    <string name="home_receive_title">دریافت فایل</string>
+    <string name="home_receive_subtitle">آماده دریافت از گوشی مقابل</string>
+    <string name="home_quick_pick_header">انتخاب سریع و مستقیم</string>
+    <string name="home_pick_media">عکس و ویدیو</string>
+    <string name="home_pick_videos">فیلم و ویدیو</string>
+    <string name="home_pick_documents">سند و فایل</string>
+    <string name="home_pick_any">هر فایلی</string>
+    <string name="home_queue_title">صف آماده ارسال (%1$d فایل)</string>
+    <string name="home_queue_clear">پاک کردن همه</string>
+    <string name="home_queue_send_cta">جستجوی گوشی مقابل و ارسال</string>
+    <string name="home_recent_header">آخرین انتقال‌ها</string>
+    <string name="home_recent_see_all">مشاهده همه</string>
+    <string name="home_empty_recent">هنوز انتقالی انجام نشده است. اولین فایل خود را انتخاب کنید!</string>
+
+    <!-- Radar & Transfer Screen -->
+    <string name="radar_mode_send">فرستنده (ارسال)</string>
+    <string name="radar_mode_receive">گیرنده (دریافت)</string>
+    <string name="radar_scanning">در حال جستجوی گوشی‌های نزدیک…</string>
+    <string name="radar_waiting_sender">آماده دریافت فایل… گوشی مقابل را متصل کنید</string>
+    <string name="radar_scan_again">جستجوی مجدد</string>
+    <string name="radar_connect_ip_btn">اتصال دستی با IP</string>
+    <string name="radar_permission_title">دسترسی وای‌فای دایرکت لازم است</string>
+    <string name="radar_permission_desc">برای یافتن و اتصال پرسرعت به گوشی مقابل بدون اینترنت، لطفاً دسترسی دستگاه‌های نزدیک را تأیید کنید.</string>
+    <string name="radar_permission_grant">اعطای دسترسی</string>
+    <string name="radar_peers_found">%1$d دستگاه یافت شد</string>
+    <string name="radar_no_peers">هیچ دستگاهی یافت نشد. مطمئن شوید شتاب فایل در گوشی مقابل باز است و در حالت «دریافت» قرار دارد.</string>
+    <string name="radar_channel_p2p">وای‌فای دایرکت</string>
+    <string name="radar_channel_lan">شبکه محلی / هات‌اسپات</string>
+    <string name="radar_connecting">در حال برقراری اتصال پرسرعت…</string>
+    <string name="radar_connected_to">متصل به %1$s</string>
+    <string name="radar_send_now">شروع ارسال %1$d فایل</string>
+    <string name="radar_pick_files_first">ابتدا فایل‌هایی را برای ارسال انتخاب کنید</string>
+    <string name="radar_disconnect">قطع اتصال</string>
+    <string name="radar_local_ip_info">آدرس شبکه محلی شما: %1$s</string>
+    <string name="radar_wifi_direct_ready">وای‌فای دایرکت فعال و قابل مشاهده</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_ip_title">اتصال سریع با آدرس IP</string>
+    <string name="dialog_ip_subtitle">اگر هر دو گوشی به یک وای‌فای یا هات‌اسپات متصل هستند، آدرس نمایش‌داده‌شده در گوشی گیرنده را وارد کنید.</string>
+    <string name="dialog_ip_hint">مثال: 192.168.43.1</string>
+    <string name="dialog_ip_connect">اتصال</string>
+    <string name="dialog_cancel">انصراف</string>
+
+    <!-- Active Transfer -->
+    <string name="transfer_sending">در حال ارسال…</string>
+    <string name="transfer_receiving">در حال دریافت…</string>
+    <string name="transfer_completed">انتقال با موفقیت کامل شد!</string>
+    <string name="transfer_failed">انتقال متوقف شد</string>
+    <string name="transfer_speed_label">سرعت لحظه‌ای</string>
+    <string name="transfer_remaining_label">زمان باقی‌مانده</string>
+    <string name="transfer_files_progress">%1$d از %2$d فایل</string>
+    <string name="transfer_cancel_btn">لغو انتقال</string>
+    <string name="transfer_done_btn">بسیار خب</string>
+
+    <!-- History & Received Files -->
+    <string name="history_title">فایل‌ها و تاریخچه</string>
+    <string name="history_tab_received">دریافت‌شده‌ها</string>
+    <string name="history_tab_sent">ارسال‌شده‌ها</string>
+    <string name="history_empty_received">هنوز فایلی دریافت نکرده‌اید</string>
+    <string name="history_empty_sent">هنوز فایلی ارسال نکرده‌اید</string>
+    <string name="history_clear_all">پاک کردن تاریخچه</string>
+    <string name="history_open_file">باز کردن</string>
+    <string name="history_share_file">اشتراک‌گذاری</string>
+    <string name="history_cannot_open">برنامه‌ای برای باز کردن این فایل یافت نشد</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_device_name_label">نام نمایشی گوشی شما</string>
+    <string name="settings_device_name_save">ذخیره نام</string>
+    <string name="settings_theme_label">ظاهر برنامه</string>
+    <string name="settings_theme_system">هماهنگ با سیستم</string>
+    <string name="settings_theme_dark">حالت شب (تیره)</string>
+    <string name="settings_theme_light">حالت روز (روشن)</string>
+    <string name="settings_storage_title">محل ذخیره فایل‌های دریافتی</string>
+    <string name="settings_storage_desc">عکس‌ها در Pictures/ShetabFile، فیلم‌ها و ویدیوها در Movies/ShetabFile و سایر فایل‌ها در Download/ShetabFile ذخیره می‌شوند.</string>
+    <string name="settings_permissions_title">وضعیت دسترسی‌ها</string>
+    <string name="settings_perm_wifi_granted">دسترسی وای‌فای دایرکت فعال است</string>
+    <string name="settings_perm_wifi_missing">دسترسی وای‌فای دایرکت نیاز به تأیید دارد</string>
+    <string name="settings_notification_title">اعلان انتقال در پس‌زمینه</string>
+
+    <!-- Notification Channel -->
+    <string name="notif_channel_name">انتقال پرسرعت فایل</string>
+    <string name="notif_channel_desc">نمایش پیشرفت ارسال و دریافت فایل‌ها در پس‌زمینه</string>
+    <string name="notif_title_sending">در حال ارسال %1$s</string>
+    <string name="notif_title_receiving">در حال دریافت %1$s</string>
+    <string name="notif_waiting">شتاب فایل آماده انتقال است</string>
+</resources>
