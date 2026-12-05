@@ -10,6 +10,7 @@ enum class FileCategory {
     AUDIO,
     DOCUMENT,
     ARCHIVE,
+    APP,
     OTHER
 }
 
@@ -19,7 +20,8 @@ data class SelectedFileItem(
     val name: String,
     val sizeBytes: Long,
     val mimeType: String,
-    val category: FileCategory
+    val category: FileCategory,
+    val apkPackageName: String = ""
 )
 
 enum class PeerChannel {
@@ -105,7 +107,8 @@ data class TransferHistoryRecord(
     val savedUriString: String,
     val timestampMillis: Long,
     val speedBytesPerSec: Double = 0.0,
-    val durationSeconds: Long = 0L
+    val durationSeconds: Long = 0L,
+    val apkPackageName: String = ""
 )
 
 @Serializable
@@ -124,7 +127,8 @@ data class WireManifestItem(
     val mimeType: String,
     val sizeBytes: Long,
     val category: FileCategory,
-    val chunkCount: Int = 1
+    val chunkCount: Int = 1,
+    val apkPackageName: String = ""
 )
 
 @Serializable
@@ -145,7 +149,8 @@ data class WireSliceHeader(
     val offset: Long,
     val sliceLength: Long,
     val sliceIndex: Int,
-    val totalSlices: Int
+    val totalSlices: Int,
+    val apkPackageName: String = ""
 )
 
 @Serializable

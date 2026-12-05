@@ -310,7 +310,30 @@ object FileStorageHelper {
         )
     }
 
-    fun openReceivedFile(context: Context, uriString: String, mimeType: String): Boolean {
+    fun openReceivedFile(
+        context: Context,
+        uriString: String,
+        mimeType: String,
+        apkPackageName: String = ""
+    ): Boolean {
+        val isApk = mimeType.equals("application/vnd.android.package-archive", ignoreCase = true) ||
+            uriString.endsWith(".apk", ignoreCase = true)
+        if (isApk) {
+            val resolvedPkg = apkPackageName.ifBlank { extractApkPackageName(context, uriString).orEmpty() }
+            if (resolvedPkg.isNotBlank()) {
+                val storeIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=$resolvedPkg")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (runCatching { context.startActivity(storeIntent) }.isSuccess) {
+                    return true
+                }
+            }
+            return shareFile(context, uriString, mimeType)
+        }
+
         return runCatching {
             val uri = Uri.parse(uriString)
             val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -323,12 +346,53 @@ object FileStorageHelper {
         }.getOrDefault(false)
     }
 
-    fun shareFile(context: Context, uriString: String, mimeType: String): Boolean {
+    private fun extractApkPackageName(context: Context, uriString: String): String? {
         return runCatching {
             val uri = Uri.parse(uriString)
+            val pm = context.packageManager
+            if (uri.scheme.equals("file", ignoreCase = true)) {
+                val path = uri.path ?: return@runCatching null
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(path, 0)?.packageName
+            } else {
+                val tmp = File(context.cacheDir, "inspect_apk_${System.currentTimeMillis()}.apk")
+                try {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        tmp.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    @Suppress("DEPRECATION")
+                    pm.getPackageArchiveInfo(tmp.absolutePath, 0)?.packageName
+                } finally {
+                    runCatching { tmp.delete() }
+                }
+            }
+        }.getOrNull()
+    }
+
+    fun shareFile(context: Context, uriString: String, mimeType: String): Boolean {
+        return runCatching {
+            val parsed = Uri.parse(uriString)
+            val shareUri = if (parsed.scheme.equals("file", ignoreCase = true)) {
+                val srcFile = parsed.path?.let { File(it) }
+                if (srcFile != null && srcFile.exists()) {
+                    val shareDir = File(context.cacheDir, "shared_apks").apply { if (!exists()) mkdirs() }
+                    val cachedCopy = File(shareDir, sanitizeFileName(srcFile.name))
+                    if (!cachedCopy.exists() || cachedCopy.length() != srcFile.length()) {
+                        srcFile.inputStream().use { input ->
+                            cachedCopy.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cachedCopy)
+                } else {
+                    parsed
+                }
+            } else {
+                parsed
+            }
+
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = mimeType.ifBlank { "*/*" }
-                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_STREAM, shareUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(intent, "اشتراک‌گذاری فایل").apply {
@@ -343,6 +407,7 @@ object FileStorageHelper {
         val lowerMime = mimeType.lowercase()
         val ext = fileName.substringAfterLast('.', "").lowercase()
         return when {
+            lowerMime == "application/vnd.android.package-archive" || ext == "apk" -> FileCategory.APP
             lowerMime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "gif", "heic") -> FileCategory.IMAGE
             lowerMime.startsWith("video/") || ext in setOf("mp4", "mkv", "mov", "avi", "webm", "3gp") -> FileCategory.VIDEO
             lowerMime.startsWith("audio/") || ext in setOf("mp3", "wav", "aac", "flac", "ogg", "m4a") -> FileCategory.AUDIO

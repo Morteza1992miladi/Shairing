@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -104,9 +105,11 @@ import com.example.model.TransferProgressState
 import com.example.model.TransferRole
 import com.example.transfer.QrConnectionHelper
 import com.example.ui.components.AnimatedSonarRadar
+import com.example.ui.components.InstalledAppsDialog
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
 import com.example.ui.components.QrScannerDialog
+import com.example.ui.components.SendSourceBottomSheet
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -135,6 +138,8 @@ fun RadarScreen(
     onConnectQrCode: (String) -> Unit,
     onAddUris: (List<Uri>) -> Unit,
     onAddAndSendUris: (List<Uri>) -> Unit,
+    onAddSelectedFiles: (List<SelectedFileItem>) -> Unit,
+    onAddAndSendSelectedFiles: (List<SelectedFileItem>) -> Unit,
     onRemoveQueuedFile: (String) -> Unit,
     onClearQueue: () -> Unit,
     onSendQueuedNow: () -> Unit,
@@ -147,6 +152,10 @@ fun RadarScreen(
     val context = LocalContext.current
     var showManualIpDialog by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
+    var showSendSourceSheet by remember { mutableStateOf(false) }
+    var sheetAutoSend by remember { mutableStateOf(false) }
+    var showAppsDialog by remember { mutableStateOf(false) }
+    var appsDialogAutoSend by remember { mutableStateOf(false) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -171,6 +180,12 @@ fun RadarScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
+
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) onAddUris(uris)
+    }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -307,7 +322,10 @@ fun RadarScreen(
                             progress = progress,
                             queuedFiles = queuedFiles,
                             onSendQueuedNow = onSendQueuedNow,
-                            onSendMoreFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) },
+                            onSendMoreFiles = {
+                                sheetAutoSend = true
+                                showSendSourceSheet = true
+                            },
                             onDone = onResetCompleted,
                             onOpenHistory = onGoToHistory
                         )
@@ -318,7 +336,10 @@ fun RadarScreen(
                             peerName = connectedPeerName ?: "گوشی مقابل",
                             queuedFiles = queuedFiles,
                             activeLanesCount = activeLanesCount,
-                            onPickFiles = { filePickerLauncher.launch(arrayOf("*/*")) },
+                            onPickFiles = {
+                                sheetAutoSend = false
+                                showSendSourceSheet = true
+                            },
                             onSendNow = onSendQueuedNow,
                             onDisconnect = onDisconnect
                         )
@@ -365,7 +386,11 @@ fun RadarScreen(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
                     },
-                    onPickFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) }
+                    onPickFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) },
+                    onPickApps = {
+                        appsDialogAutoSend = true
+                        showAppsDialog = true
+                    }
                 )
             }
 
@@ -531,6 +556,49 @@ fun RadarScreen(
                 onConnectQrCode(rawText)
             },
             onDismiss = { showQrScanner = false }
+        )
+    }
+
+    if (showSendSourceSheet) {
+        SendSourceBottomSheet(
+            queuedCount = if (sheetAutoSend) 0 else queuedFiles.size,
+            onContinueQueue = if (!sheetAutoSend && queuedFiles.isNotEmpty()) onSendQueuedNow else null,
+            onPickGallery = {
+                val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                if (sheetAutoSend) addAndSendMediaLauncher.launch(req) else mediaPickerLauncher.launch(req)
+            },
+            onPickFileManager = {
+                if (sheetAutoSend) addAndSendFileLauncher.launch(arrayOf("*/*"))
+                else filePickerLauncher.launch(arrayOf("*/*"))
+            },
+            onPickApps = {
+                appsDialogAutoSend = sheetAutoSend
+                showAppsDialog = true
+            },
+            onPickDocuments = {
+                val mimes = arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.*")
+                if (sheetAutoSend) addAndSendFileLauncher.launch(mimes) else filePickerLauncher.launch(mimes)
+            },
+            onDismiss = { showSendSourceSheet = false }
+        )
+    }
+
+    if (showAppsDialog) {
+        InstalledAppsDialog(
+            onConfirmApps = { selectedApps ->
+                showAppsDialog = false
+                if (appsDialogAutoSend) {
+                    onAddAndSendSelectedFiles(selectedApps)
+                } else {
+                    onAddSelectedFiles(selectedApps)
+                }
+            },
+            onOpenApkFileManager = {
+                val mimes = arrayOf("application/vnd.android.package-archive", "*/*")
+                if (appsDialogAutoSend) addAndSendFileLauncher.launch(mimes)
+                else filePickerLauncher.launch(mimes)
+            },
+            onDismiss = { showAppsDialog = false }
         )
     }
 }
@@ -1329,7 +1397,8 @@ private fun ActiveTransferQueueCard(
     isSending: Boolean,
     queuedCount: Int,
     onPickMedia: () -> Unit,
-    onPickFiles: () -> Unit
+    onPickFiles: () -> Unit,
+    onPickApps: () -> Unit
 ) {
     Card(
         shape = MaterialTheme.shapes.extraLarge,
@@ -1406,6 +1475,18 @@ private fun ActiveTransferQueueCard(
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.home_pick_any), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+
+            OutlinedButton(
+                onClick = onPickApps,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("transfer_add_apps_button")
+            ) {
+                Icon(Icons.Rounded.Apps, contentDescription = null, tint = EmeraldSurge, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.home_pick_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

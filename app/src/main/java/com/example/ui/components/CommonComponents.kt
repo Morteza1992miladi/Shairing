@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Description
@@ -103,6 +104,7 @@ private fun loadNativeMediaThumbnail(
     val loaded: Bitmap? = when (category) {
         FileCategory.VIDEO -> loadVideoThumbnail(context, uri)
         FileCategory.IMAGE -> loadImageFallbackThumbnail(context, uri)
+        FileCategory.APP -> loadApkIconThumbnail(context, uri)
         else -> null
     }
 
@@ -110,6 +112,25 @@ private fun loadNativeMediaThumbnail(
         ThumbnailCache.put(cacheKey, loaded)
     }
     return loaded
+}
+
+private fun loadApkIconThumbnail(context: Context, uri: Uri): Bitmap? {
+    if (!uri.scheme.equals("file", ignoreCase = true)) return null
+    val path = uri.path ?: return null
+    return runCatching {
+        val pm = context.packageManager
+        @Suppress("DEPRECATION")
+        val pkgInfo = pm.getPackageArchiveInfo(path, 0) ?: return@runCatching null
+        val appInfo = pkgInfo.applicationInfo ?: return@runCatching null
+        appInfo.sourceDir = path
+        appInfo.publicSourceDir = path
+        val drawable = appInfo.loadIcon(pm)
+        val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bmp
+    }.getOrNull()
 }
 
 private fun loadVideoThumbnail(context: Context, uri: Uri): Bitmap? {
@@ -183,6 +204,7 @@ fun categoryStyle(category: FileCategory): Pair<ImageVector, Color> {
         FileCategory.AUDIO -> Icons.Rounded.AudioFile to UltravioletAccent
         FileCategory.DOCUMENT -> Icons.Rounded.Description to EmeraldSurge
         FileCategory.ARCHIVE -> Icons.Rounded.Archive to AmberWarm
+        FileCategory.APP -> Icons.Rounded.Android to EmeraldSurge
         FileCategory.OTHER -> Icons.Rounded.InsertDriveFile to Color(0xFF60A5FA)
     }
 }
@@ -225,7 +247,7 @@ fun MediaFileThumbnail(
 
     var nativeBitmap by remember(uri, category) {
         mutableStateOf(
-            if (uri != null && category == FileCategory.VIDEO) {
+            if (uri != null && (category == FileCategory.VIDEO || category == FileCategory.APP)) {
                 ThumbnailCache.get("${category.name}:$uri")
             } else {
                 null
@@ -237,7 +259,9 @@ fun MediaFileThumbnail(
     LaunchedEffect(uri, category, coilFailed) {
         if (uri == null) return@LaunchedEffect
         val shouldLoadNatively =
-            category == FileCategory.VIDEO || (category == FileCategory.IMAGE && coilFailed)
+            category == FileCategory.VIDEO ||
+                category == FileCategory.APP ||
+                (category == FileCategory.IMAGE && coilFailed)
         if (shouldLoadNatively && nativeBitmap == null) {
             nativeBitmap = withContext(Dispatchers.IO) {
                 loadNativeMediaThumbnail(context, uri, category)
@@ -270,11 +294,11 @@ fun MediaFileThumbnail(
         }
 
         val bmp = nativeBitmap
-        if (bmp != null && (category == FileCategory.VIDEO || (category == FileCategory.IMAGE && coilFailed))) {
+        if (bmp != null && (category == FileCategory.VIDEO || category == FileCategory.APP || (category == FileCategory.IMAGE && coilFailed))) {
             Image(
                 bitmap = bmp.asImageBitmap(),
                 contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
+                contentScale = if (category == FileCategory.APP) ContentScale.Fit else ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
         }

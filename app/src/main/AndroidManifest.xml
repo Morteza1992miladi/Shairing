@@ -39,6 +39,14 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
+    <!-- Targeted query for launchable apps to share APKs without QUERY_ALL_PACKAGES -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

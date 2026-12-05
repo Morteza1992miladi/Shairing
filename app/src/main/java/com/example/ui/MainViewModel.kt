@@ -84,6 +84,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addSelectedFiles(files: List<SelectedFileItem>, autoSendIfConnected: Boolean = false) {
+        if (files.isEmpty()) return
+        coordinator.enqueueFiles(files)
+        if (autoSendIfConnected && coordinator.isConnected()) {
+            coordinator.setRoleAndActivate(TransferRole.SENDER)
+        }
+    }
+
     fun handleIncomingShareIntent(intent: Intent?) {
         val uris = FileStorageHelper.extractSharedUris(appContext, intent)
         if (uris.isEmpty()) return
@@ -178,7 +186,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openHistoryFile(record: TransferHistoryRecord): Boolean {
-        return FileStorageHelper.openReceivedFile(appContext, record.savedUriString, record.mimeType)
+        return FileStorageHelper.openReceivedFile(
+            context = appContext,
+            uriString = record.savedUriString,
+            mimeType = record.mimeType,
+            apkPackageName = record.apkPackageName
+        )
     }
 
     fun shareHistoryFile(record: TransferHistoryRecord): Boolean {

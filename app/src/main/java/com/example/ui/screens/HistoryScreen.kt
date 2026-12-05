@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.FileStorageHelper
+import com.example.model.FileCategory
 import com.example.model.TransferHistoryRecord
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
@@ -200,8 +202,18 @@ fun HistoryScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (record.isIncoming && record.category == FileCategory.APP) {
+                                    Text(
+                                        text = stringResource(R.string.history_apk_saved_hint),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
 
+                            val isAppRecord = record.category == FileCategory.APP
                             IconButton(
                                 onClick = {
                                     if (!onOpenFile(record)) {
@@ -214,8 +226,10 @@ fun HistoryScreen(
                                 }
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                    contentDescription = stringResource(R.string.history_open_file),
+                                    imageVector = if (isAppRecord) Icons.Rounded.Storefront else Icons.AutoMirrored.Rounded.OpenInNew,
+                                    contentDescription = stringResource(
+                                        if (isAppRecord) R.string.history_open_store else R.string.history_open_file
+                                    ),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }

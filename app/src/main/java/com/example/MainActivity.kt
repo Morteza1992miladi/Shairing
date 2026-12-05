@@ -224,6 +224,9 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             queuedFiles = queuedFiles,
                             recentHistory = historyRecords,
                             onAddUris = viewModel::addPickedUris,
+                            onAddSelectedFiles = { files ->
+                                viewModel.addSelectedFiles(files, autoSendIfConnected = false)
+                            },
                             onRemoveQueuedFile = viewModel::removeQueuedFile,
                             onClearQueue = viewModel::clearQueue,
                             onGoToSendRadar = {
@@ -270,6 +273,12 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             onAddUris = viewModel::addPickedUris,
                             onAddAndSendUris = { uris ->
                                 viewModel.addPickedUris(uris, autoSendIfConnected = true)
+                            },
+                            onAddSelectedFiles = { files ->
+                                viewModel.addSelectedFiles(files, autoSendIfConnected = false)
+                            },
+                            onAddAndSendSelectedFiles = { files ->
+                                viewModel.addSelectedFiles(files, autoSendIfConnected = true)
                             },
                             onRemoveQueuedFile = viewModel::removeQueuedFile,
                             onClearQueue = viewModel::clearQueue,

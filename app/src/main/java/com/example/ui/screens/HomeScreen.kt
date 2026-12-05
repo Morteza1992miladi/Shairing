@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
@@ -55,6 +56,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,8 +77,10 @@ import com.example.R
 import com.example.data.FileStorageHelper
 import com.example.model.SelectedFileItem
 import com.example.model.TransferHistoryRecord
+import com.example.ui.components.InstalledAppsDialog
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
+import com.example.ui.components.SendSourceBottomSheet
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -85,6 +92,7 @@ fun HomeScreen(
     queuedFiles: List<SelectedFileItem>,
     recentHistory: List<TransferHistoryRecord>,
     onAddUris: (List<Uri>) -> Unit,
+    onAddSelectedFiles: (List<SelectedFileItem>) -> Unit,
     onRemoveQueuedFile: (String) -> Unit,
     onClearQueue: () -> Unit,
     onGoToSendRadar: () -> Unit,
@@ -92,6 +100,9 @@ fun HomeScreen(
     onGoToHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showSendSourceSheet by remember { mutableStateOf(false) }
+    var showAppsDialog by remember { mutableStateOf(false) }
+
     // Zero-permission Android Photo Picker (Images & Videos)
     val mediaPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
@@ -127,13 +138,7 @@ fun HomeScreen(
                     subtitle = stringResource(R.string.home_send_subtitle),
                     icon = Icons.Rounded.Upload,
                     gradientColors = listOf(Color(0xFF0091B5), Color(0xFF00D2EB)),
-                    onClick = {
-                        if (queuedFiles.isEmpty()) {
-                            documentPickerLauncher.launch(arrayOf("*/*"))
-                        } else {
-                            onGoToSendRadar()
-                        }
-                    },
+                    onClick = { showSendSourceSheet = true },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("home_send_button")
@@ -159,6 +164,16 @@ fun HomeScreen(
                     text = stringResource(R.string.home_quick_pick_header),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
+                )
+
+                QuickPickChip(
+                    label = stringResource(R.string.home_pick_apps),
+                    icon = Icons.Rounded.Apps,
+                    accent = EmeraldSurge,
+                    onClick = { showAppsDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pick_apps_button")
                 )
 
                 Row(
@@ -234,7 +249,7 @@ fun HomeScreen(
             ) {
                 QueuedFilesCard(
                     queuedFiles = queuedFiles,
-                    onAddMore = { documentPickerLauncher.launch(arrayOf("*/*")) },
+                    onAddMore = { showSendSourceSheet = true },
                     onRemove = onRemoveQueuedFile,
                     onClear = onClearQueue,
                     onSendNow = onGoToSendRadar
@@ -310,6 +325,42 @@ fun HomeScreen(
                 RecentTransferRow(record = record)
             }
         }
+    }
+
+    if (showSendSourceSheet) {
+        SendSourceBottomSheet(
+            queuedCount = queuedFiles.size,
+            onContinueQueue = if (queuedFiles.isNotEmpty()) onGoToSendRadar else null,
+            onPickGallery = {
+                mediaPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
+            },
+            onPickFileManager = {
+                documentPickerLauncher.launch(arrayOf("*/*"))
+            },
+            onPickApps = { showAppsDialog = true },
+            onPickDocuments = {
+                documentPickerLauncher.launch(
+                    arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.*")
+                )
+            },
+            onDismiss = { showSendSourceSheet = false }
+        )
+    }
+
+    if (showAppsDialog) {
+        InstalledAppsDialog(
+            onConfirmApps = { selectedApps ->
+                showAppsDialog = false
+                onAddSelectedFiles(selectedApps)
+                onGoToSendRadar()
+            },
+            onOpenApkFileManager = {
+                documentPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+            },
+            onDismiss = { showAppsDialog = false }
+        )
     }
 }
 

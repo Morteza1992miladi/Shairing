@@ -128,4 +128,45 @@ class ExampleUnitTest {
         assertNull(QrConnectionHelper.decodePayload("https://example.com"))
         assertNull(QrConnectionHelper.decodePayload("999.168.1.1"))
     }
+
+    @Test
+    fun `apk categorization and package metadata serialization work`() {
+        assertEquals(
+            FileCategory.APP,
+            FileStorageHelper.categorize("application/vnd.android.package-archive", "App.apk")
+        )
+        assertEquals(
+            FileCategory.APP,
+            FileStorageHelper.categorize("application/octet-stream", "WhatsApp_v2.APK")
+        )
+
+        val item = WireManifestItem(
+            id = "apk-1",
+            name = "Telegram.apk",
+            mimeType = "application/vnd.android.package-archive",
+            sizeBytes = 42_000_000L,
+            category = FileCategory.APP,
+            chunkCount = 10,
+            apkPackageName = "org.telegram.messenger"
+        )
+        val encodedItem = TransferProtocol.json.encodeToString(item)
+        val decodedItem = TransferProtocol.json.decodeFromString<WireManifestItem>(encodedItem)
+        assertEquals(item, decodedItem)
+
+        val slice = WireSliceHeader(
+            fileId = "apk-1",
+            fileName = "Telegram.apk",
+            mimeType = "application/vnd.android.package-archive",
+            category = FileCategory.APP,
+            apkPackageName = "org.telegram.messenger",
+            totalFileSize = 42_000_000L,
+            offset = 0L,
+            sliceLength = 4_194_304L,
+            sliceIndex = 0,
+            totalSlices = 10
+        )
+        val encodedSlice = TransferProtocol.json.encodeToString(slice)
+        val decodedSlice = TransferProtocol.json.decodeFromString<WireSliceHeader>(encodedSlice)
+        assertEquals(slice, decodedSlice)
+    }
 }

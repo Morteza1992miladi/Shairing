@@ -164,7 +164,8 @@ object TransferProtocol {
                             mimeType = item.mimeType,
                             sizeBytes = actualSize,
                             category = item.category,
-                            chunkCount = totalSlices
+                            chunkCount = totalSlices,
+                            apkPackageName = item.apkPackageName
                         )
                         var offset = 0L
                         var sliceIdx = 0
@@ -201,7 +202,8 @@ object TransferProtocol {
                     mimeType = item.mimeType,
                     sizeBytes = item.sizeBytes,
                     category = item.category,
-                    chunkCount = 1
+                    chunkCount = 1,
+                    apkPackageName = item.apkPackageName
                 )
                 workItems += SendWorkItem.WholeFile(item = item, index = index)
             }
@@ -406,7 +408,8 @@ object TransferProtocol {
                                             savedUriString = item.uri.toString(),
                                             timestampMillis = System.currentTimeMillis(),
                                             speedBytesPerSec = sentBytes / fileDurationSec,
-                                            durationSeconds = fileDurationSec.toLong()
+                                            durationSeconds = fileDurationSec.toLong(),
+                                            apkPackageName = item.apkPackageName
                                         )
                                     )
                                 }
@@ -425,7 +428,8 @@ object TransferProtocol {
                                         offset = work.offset,
                                         sliceLength = work.sliceLength,
                                         sliceIndex = work.sliceIndex,
-                                        totalSlices = work.totalSlices
+                                        totalSlices = work.totalSlices,
+                                        apkPackageName = item.apkPackageName
                                     )
                                     val headerBytes = json.encodeToString(sliceHeader).toByteArray(Charsets.UTF_8)
 
@@ -477,7 +481,8 @@ object TransferProtocol {
                                                 savedUriString = item.uri.toString(),
                                                 timestampMillis = System.currentTimeMillis(),
                                                 speedBytesPerSec = item.sizeBytes / fileDurationSec,
-                                                durationSeconds = fileDurationSec.toLong()
+                                                durationSeconds = fileDurationSec.toLong(),
+                                                apkPackageName = item.apkPackageName
                                             )
                                         )
                                     }
@@ -766,7 +771,8 @@ object TransferProtocol {
                                 savedUriString = destination.uri.toString(),
                                 timestampMillis = System.currentTimeMillis(),
                                 speedBytesPerSec = fileReceived / fileDurationSec,
-                                durationSeconds = fileDurationSec.toLong()
+                                durationSeconds = fileDurationSec.toLong(),
+                                apkPackageName = item.apkPackageName
                             )
                         )
                         receivedUris[item.id] = destination.uri
@@ -838,7 +844,8 @@ object TransferProtocol {
                                     savedUriString = activeFile.destination.uri.toString(),
                                     timestampMillis = System.currentTimeMillis(),
                                     speedBytesPerSec = slice.totalFileSize / fileDurationSec,
-                                    durationSeconds = fileDurationSec.toLong()
+                                    durationSeconds = fileDurationSec.toLong(),
+                                    apkPackageName = slice.apkPackageName
                                 )
                             )
                             receivedUris[slice.fileId] = activeFile.destination.uri
