@@ -5,7 +5,9 @@ import android.os.ParcelFileDescriptor
 import com.example.data.FileStorageHelper
 import com.example.data.SeekableIncomingDestination
 import com.example.model.SelectedFileItem
+import com.example.model.TransferBatchFileItem
 import com.example.model.TransferHistoryRecord
+import com.example.model.TransferItemStatus
 import com.example.model.TransferProgressState
 import com.example.model.WireBatchManifest
 import com.example.model.WireHandshake
@@ -227,6 +229,19 @@ object TransferProtocol {
             val lastTickBytes = AtomicLong(0L)
             val speedLock = Any()
             var smoothedSpeed = 0.0
+            val itemStatuses = ConcurrentHashMap<String, TransferItemStatus>().apply {
+                files.forEach { put(it.id, TransferItemStatus.WAITING) }
+            }
+
+            fun snapshotBatchFiles(): List<TransferBatchFileItem> = files.map { f ->
+                TransferBatchFileItem(
+                    id = f.id,
+                    name = f.name,
+                    sizeBytes = f.sizeBytes,
+                    category = f.category,
+                    status = itemStatuses[f.id] ?: TransferItemStatus.WAITING
+                )
+            }
 
             onProgress(
                 TransferProgressState(
@@ -244,7 +259,8 @@ object TransferProtocol {
                     elapsedSeconds = 0L,
                     startTimeMillis = batchStartTimeMs,
                     completedCount = 0,
-                    activeLanes = laneCount
+                    activeLanes = laneCount,
+                    batchFiles = snapshotBatchFiles()
                 )
             )
 
@@ -281,7 +297,8 @@ object TransferProtocol {
                             elapsedSeconds = totalElapsedSeconds,
                             startTimeMillis = batchStartTimeMs,
                             completedCount = completedFilesCount.get(),
-                            activeLanes = laneCount
+                            activeLanes = laneCount,
+                            batchFiles = snapshotBatchFiles()
                         )
                     )
                 }
@@ -308,6 +325,7 @@ object TransferProtocol {
                             when (work) {
                                 is SendWorkItem.WholeFile -> {
                                     val item = work.item
+                                    itemStatuses[item.id] = TransferItemStatus.IN_PROGRESS
                                     val headerBytes = json.encodeToString(manifestItems[work.index]).toByteArray(Charsets.UTF_8)
                                     val fileStartNanos = System.nanoTime()
 
@@ -372,6 +390,7 @@ object TransferProtocol {
 
                                     val fileDurationSec = ((System.nanoTime() - fileStartNanos) / 1_000_000_000.0).coerceAtLeast(0.05)
                                     val sentBytes = fileTransferred.get()
+                                    itemStatuses[item.id] = TransferItemStatus.DONE
                                     completedFilesCount.incrementAndGet()
                                     onFileSent(
                                         TransferHistoryRecord(
@@ -392,6 +411,9 @@ object TransferProtocol {
 
                                 is SendWorkItem.FileSlice -> {
                                     val item = work.item
+                                    if (itemStatuses[item.id] == TransferItemStatus.WAITING) {
+                                        itemStatuses[item.id] = TransferItemStatus.IN_PROGRESS
+                                    }
                                     val sliceHeader = WireSliceHeader(
                                         fileId = item.id,
                                         fileName = item.name,
@@ -438,6 +460,7 @@ object TransferProtocol {
                                     if (work.remainingSlices.decrementAndGet() == 0) {
                                         runCatching { work.fis.close() }
                                         runCatching { work.pfd.close() }
+                                        itemStatuses[item.id] = TransferItemStatus.DONE
                                         val fileDurationSec = ((System.nanoTime() - work.fileStartNanos) / 1_000_000_000.0).coerceAtLeast(0.05)
                                         completedFilesCount.incrementAndGet()
                                         onFileSent(
@@ -496,7 +519,8 @@ object TransferProtocol {
                     elapsedSeconds = totalElapsedWholeSec,
                     startTimeMillis = batchStartTimeMs,
                     completedCount = files.size,
-                    activeLanes = laneCount
+                    activeLanes = laneCount,
+                    batchFiles = snapshotBatchFiles()
                 )
             )
         } catch (t: Throwable) {
@@ -551,6 +575,19 @@ object TransferProtocol {
         private val lastTickBytes = AtomicLong(0L)
         private val speedLock = Any()
         private var smoothedSpeed = 0.0
+        private val itemStatuses = ConcurrentHashMap<String, TransferItemStatus>()
+
+        private fun snapshotBatchFiles(): List<TransferBatchFileItem> {
+            return currentManifest?.items?.map { item ->
+                TransferBatchFileItem(
+                    id = item.id,
+                    name = item.name,
+                    sizeBytes = item.sizeBytes,
+                    category = item.category,
+                    status = itemStatuses[item.id] ?: TransferItemStatus.WAITING
+                )
+            }.orEmpty()
+        }
 
         private fun reportProgress(fileName: String, fileBytes: Long, fileSize: Long) {
             val manifest = currentManifest ?: return
@@ -587,7 +624,8 @@ object TransferProtocol {
                         elapsedSeconds = totalElapsedWholeSec,
                         startTimeMillis = batchStartTimeMs.get(),
                         completedCount = doneCount,
-                        activeLanes = activeLaneCounter()
+                        activeLanes = activeLaneCounter(),
+                        batchFiles = snapshotBatchFiles()
                     )
                 )
             }
@@ -617,6 +655,8 @@ object TransferProtocol {
                         val payload = readPayload(input)
                         val manifest = json.decodeFromString<WireBatchManifest>(payload.toString(Charsets.UTF_8))
                         currentManifest = manifest
+                        itemStatuses.clear()
+                        manifest.items.forEach { itemStatuses[it.id] = TransferItemStatus.WAITING }
                         remainingItemsInBatch.set(manifest.items.size)
                         completedFilesCount.set(0)
                         totalReceived.set(0L)
@@ -645,7 +685,8 @@ object TransferProtocol {
                                 elapsedSeconds = 0L,
                                 startTimeMillis = nowMs,
                                 completedCount = 0,
-                                activeLanes = activeLaneCounter()
+                                activeLanes = activeLaneCounter(),
+                                batchFiles = snapshotBatchFiles()
                             )
                         )
                     }
@@ -653,6 +694,7 @@ object TransferProtocol {
                     PACKET_FILE_HEADER -> {
                         val payload = readPayload(input)
                         val item = json.decodeFromString<WireManifestItem>(payload.toString(Charsets.UTF_8))
+                        itemStatuses[item.id] = TransferItemStatus.IN_PROGRESS
                         val destination = FileStorageHelper.createIncomingDestination(
                             context = context,
                             rawFileName = item.name,
@@ -722,12 +764,16 @@ object TransferProtocol {
                                 durationSeconds = fileDurationSec.toLong()
                             )
                         )
+                        itemStatuses[item.id] = TransferItemStatus.DONE
                         markOneFileFinished()
                     }
 
                     PACKET_FILE_SLICE -> {
                         val payload = readPayload(input)
                         val slice = json.decodeFromString<WireSliceHeader>(payload.toString(Charsets.UTF_8))
+                        if (itemStatuses[slice.fileId] == null || itemStatuses[slice.fileId] == TransferItemStatus.WAITING) {
+                            itemStatuses[slice.fileId] = TransferItemStatus.IN_PROGRESS
+                        }
 
                         val activeFile = activeSlicedFiles[slice.fileId] ?: synchronized(slicedFileCreateLock) {
                             activeSlicedFiles.getOrPut(slice.fileId) {
@@ -789,6 +835,7 @@ object TransferProtocol {
                                     durationSeconds = fileDurationSec.toLong()
                                 )
                             )
+                            itemStatuses[slice.fileId] = TransferItemStatus.DONE
                             markOneFileFinished()
                         }
                     }
@@ -819,7 +866,8 @@ object TransferProtocol {
                                     elapsedSeconds = totalElapsedWholeSec,
                                     startTimeMillis = batchStartTimeMs.get(),
                                     completedCount = totalFiles,
-                                    activeLanes = activeLaneCounter()
+                                    activeLanes = activeLaneCounter(),
+                                    batchFiles = snapshotBatchFiles()
                                 )
                             )
                         }

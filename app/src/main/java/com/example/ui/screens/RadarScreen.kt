@@ -88,6 +88,8 @@ import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
 import com.example.model.SelectedFileItem
+import com.example.model.TransferBatchFileItem
+import com.example.model.TransferItemStatus
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
 import com.example.ui.components.AnimatedSonarRadar
@@ -271,7 +273,8 @@ fun RadarScreen(
                     ConnectionPhase.COMPLETED -> {
                         TransferCompletedCard(
                             progress = progress,
-                            canSendMore = role == TransferRole.SENDER || progress.isSending,
+                            queuedFiles = queuedFiles,
+                            onSendQueuedNow = onSendQueuedNow,
                             onSendMoreFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) },
                             onDone = onResetCompleted,
                             onOpenHistory = onGoToHistory
@@ -307,19 +310,101 @@ fun RadarScreen(
             }
         }
 
-        // Dynamic Queue & File Picker during active sending (ShareIt-style continuous queueing)
-        if (phase == ConnectionPhase.TRANSFERRING && (progress.isSending || role == TransferRole.SENDER)) {
+        // Dynamic Unlimited Queue & File Picker during active transfer (for both Sender & Receiver)
+        if (phase == ConnectionPhase.TRANSFERRING) {
             item {
                 ActiveTransferQueueCard(
-                    queuedFiles = queuedFiles,
+                    isSending = progress.isSending,
+                    queuedCount = queuedFiles.size,
                     onPickMedia = {
                         addAndSendMediaLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
                     },
-                    onPickFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) },
-                    onRemoveFile = onRemoveQueuedFile,
-                    onClearQueue = onClearQueue
+                    onPickFiles = { addAndSendFileLauncher.launch(arrayOf("*/*")) }
+                )
+            }
+
+            if (queuedFiles.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.transfer_next_queue_title, queuedFiles.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        TextButton(onClick = onClearQueue) {
+                            Text(stringResource(R.string.home_queue_clear), color = CoralAlert)
+                        }
+                    }
+                }
+
+                items(queuedFiles, key = { "next_${it.id}" }) { file ->
+                    QueuedFileItemRow(
+                        file = file,
+                        onRemove = { onRemoveQueuedFile(file.id) }
+                    )
+                }
+            }
+
+            if (progress.batchFiles.isNotEmpty()) {
+                item {
+                    val doneCount = progress.batchFiles.count { it.status == TransferItemStatus.DONE }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (progress.isSending) {
+                                stringResource(R.string.transfer_batch_sending_list, progress.batchFiles.size)
+                            } else {
+                                stringResource(R.string.transfer_batch_receiving_list, progress.batchFiles.size)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        LtrMetricText(
+                            text = "$doneCount / ${progress.batchFiles.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                items(progress.batchFiles, key = { "batch_${it.id}" }) { batchItem ->
+                    BatchFileStatusRow(item = batchItem)
+                }
+            }
+        }
+
+        // Full Queued Files List when connected & ready to send
+        if (phase == ConnectionPhase.CONNECTED && queuedFiles.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_queue_title, queuedFiles.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = onClearQueue) {
+                        Text(stringResource(R.string.home_queue_clear), color = CoralAlert)
+                    }
+                }
+            }
+
+            items(queuedFiles, key = { "connected_${it.id}" }) { file ->
+                QueuedFileItemRow(
+                    file = file,
+                    onRemove = { onRemoveQueuedFile(file.id) }
                 )
             }
         }
@@ -1036,11 +1121,10 @@ private fun LiveTransferCard(
 
 @Composable
 private fun ActiveTransferQueueCard(
-    queuedFiles: List<SelectedFileItem>,
+    isSending: Boolean,
+    queuedCount: Int,
     onPickMedia: () -> Unit,
-    onPickFiles: () -> Unit,
-    onRemoveFile: (String) -> Unit,
-    onClearQueue: () -> Unit
+    onPickFiles: () -> Unit
 ) {
     Card(
         shape = MaterialTheme.shapes.extraLarge,
@@ -1066,18 +1150,22 @@ private fun ActiveTransferQueueCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.transfer_add_more_subtitle),
+                        text = if (isSending) {
+                            stringResource(R.string.transfer_add_more_subtitle)
+                        } else {
+                            stringResource(R.string.transfer_add_while_receiving_subtitle)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (queuedFiles.isNotEmpty()) {
+                if (queuedCount > 0) {
                     Surface(
                         shape = CircleShape,
                         color = ElectricCyan.copy(alpha = 0.16f)
                     ) {
                         Text(
-                            text = "${queuedFiles.size}",
+                            text = "$queuedCount",
                             style = MaterialTheme.typography.labelLarge,
                             color = ElectricCyan,
                             fontWeight = FontWeight.Bold,
@@ -1114,62 +1202,107 @@ private fun ActiveTransferQueueCard(
                     Text(stringResource(R.string.home_pick_any), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
 
-            if (queuedFiles.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.transfer_next_queue_title, queuedFiles.size),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    TextButton(onClick = onClearQueue) {
-                        Text(stringResource(R.string.home_queue_clear), color = CoralAlert)
-                    }
-                }
+@Composable
+private fun QueuedFileItemRow(
+    file: SelectedFileItem,
+    onRemove: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CategoryIconBadge(category = file.category, size = 38.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = file.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                LtrMetricText(
+                    text = FileStorageHelper.formatBytes(file.sizeBytes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.home_queue_clear),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
 
-                queuedFiles.forEach { file ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CategoryIconBadge(category = file.category, size = 36.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = file.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                LtrMetricText(
-                                    text = FileStorageHelper.formatBytes(file.sizeBytes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = { onRemoveFile(file.id) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.home_queue_clear),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+@Composable
+private fun BatchFileStatusRow(item: TransferBatchFileItem) {
+    val (statusText, statusColor) = when (item.status) {
+        TransferItemStatus.DONE -> stringResource(R.string.transfer_status_done) to EmeraldSurge
+        TransferItemStatus.IN_PROGRESS -> stringResource(R.string.transfer_status_active) to ElectricCyan
+        TransferItemStatus.WAITING -> stringResource(R.string.transfer_status_waiting) to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (item.status == TransferItemStatus.IN_PROGRESS) {
+                ElectricCyan.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            }
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CategoryIconBadge(category = item.category, size = 36.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                LtrMetricText(
+                    text = FileStorageHelper.formatBytes(item.sizeBytes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = statusColor.copy(alpha = 0.14f)
+            ) {
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
             }
         }
     }
@@ -1178,7 +1311,8 @@ private fun ActiveTransferQueueCard(
 @Composable
 private fun TransferCompletedCard(
     progress: TransferProgressState,
-    canSendMore: Boolean,
+    queuedFiles: List<SelectedFileItem>,
+    onSendQueuedNow: () -> Unit,
     onSendMoreFiles: () -> Unit,
     onDone: () -> Unit,
     onOpenHistory: () -> Unit
@@ -1247,18 +1381,29 @@ private fun TransferCompletedCard(
                     )
                 }
             }
-            if (canSendMore) {
+            if (queuedFiles.isNotEmpty()) {
                 Button(
-                    onClick = onSendMoreFiles,
+                    onClick = onSendQueuedNow,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .testTag("transfer_send_more_button")
+                        .testTag("completed_send_queued_button")
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Icon(Icons.Rounded.Send, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.transfer_send_more_btn))
+                    Text(stringResource(R.string.radar_send_now, queuedFiles.size))
                 }
+            }
+            Button(
+                onClick = onSendMoreFiles,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("transfer_send_more_button")
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.transfer_send_more_btn))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),

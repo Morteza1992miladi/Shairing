@@ -230,6 +230,7 @@ class TransferCoordinator(
             }
             if (_queuedFiles.value.isEmpty()) return
 
+            _role.value = TransferRole.SENDER
             cancelFlag.set(false)
             transferJob = scope.launch {
                 val myName = prefsRepo.deviceNickname.first()
@@ -252,14 +253,18 @@ class TransferCoordinator(
                             var hasMore = false
                             synchronized(queueLock) {
                                 if (_queuedFiles.value.isEmpty()) {
-                                    TransferForegroundService.stop(context)
                                     _phase.value = ConnectionPhase.COMPLETED
                                     transferJob = null
                                 } else {
                                     hasMore = true
                                 }
                             }
-                            if (!hasMore) break else continue
+                            if (!hasMore) {
+                                TransferForegroundService.stop(context)
+                                break
+                            } else {
+                                continue
+                            }
                         }
 
                         val allLanes = buildList {

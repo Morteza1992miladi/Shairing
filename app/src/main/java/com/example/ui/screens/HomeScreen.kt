@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
@@ -235,6 +236,7 @@ fun HomeScreen(
             ) {
                 QueuedFilesCard(
                     queuedFiles = queuedFiles,
+                    onAddMore = { documentPickerLauncher.launch(arrayOf("*/*")) },
                     onRemove = onRemoveQueuedFile,
                     onClear = onClearQueue,
                     onSendNow = onGoToSendRadar
@@ -501,6 +503,7 @@ private fun QuickPickChip(
 @Composable
 private fun QueuedFilesCard(
     queuedFiles: List<SelectedFileItem>,
+    onAddMore: () -> Unit,
     onRemove: (String) -> Unit,
     onClear: () -> Unit,
     onSendNow: () -> Unit
@@ -521,7 +524,7 @@ private fun QueuedFilesCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.home_queue_title, queuedFiles.size),
                         style = MaterialTheme.typography.titleMedium,
@@ -534,14 +537,24 @@ private fun QueuedFilesCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                TextButton(
-                    onClick = onClear,
-                    modifier = Modifier.testTag("clear_queue_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_queue_clear),
-                        color = CoralAlert
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onAddMore,
+                        modifier = Modifier.testTag("home_queue_add_more_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.home_add_more_btn))
+                    }
+                    TextButton(
+                        onClick = onClear,
+                        modifier = Modifier.testTag("clear_queue_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_queue_clear),
+                            color = CoralAlert
+                        )
+                    }
                 }
             }
 

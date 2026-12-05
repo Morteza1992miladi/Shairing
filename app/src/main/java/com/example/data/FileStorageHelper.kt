@@ -98,23 +98,41 @@ object FileStorageHelper {
                     sizeBytes = file.length()
                 }
             } else {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
-                    ?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                            val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                            if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
-                                displayName = cursor.getString(nameIdx)
-                            }
-                            if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
-                                sizeBytes = cursor.getLong(sizeIdx)
+                runCatching {
+                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                        ?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                                if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                                    displayName = cursor.getString(nameIdx)
+                                }
+                                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                                    sizeBytes = cursor.getLong(sizeIdx)
+                                }
                             }
                         }
+                }
+
+                if (displayName.isNullOrBlank()) {
+                    runCatching {
+                        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                                        displayName = cursor.getString(nameIdx)
+                                    }
+                                }
+                            }
                     }
+                }
 
                 if (sizeBytes <= 0L) {
-                    resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                        if (afd.length > 0L) sizeBytes = afd.length
+                    runCatching {
+                        resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                            if (afd.length > 0L) sizeBytes = afd.length
+                        }
                     }
                 }
             }

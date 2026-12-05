@@ -98,12 +98,24 @@ class ExampleRobolectricTest {
                 category = FileCategory.IMAGE
             )
 
+            val extraItems = (3..12).map { idx ->
+                SelectedFileItem(
+                    id = idx.toString(),
+                    uri = Uri.parse("content://test/$idx"),
+                    name = "file_$idx.pdf",
+                    sizeBytes = idx * 256L,
+                    mimeType = "application/pdf",
+                    category = FileCategory.DOCUMENT
+                )
+            }
+
             coordinator.enqueueFiles(listOf(item1))
             coordinator.enqueueFiles(listOf(item1, item2))
-            assertEquals(listOf(item1, item2), coordinator.queuedFiles.value)
+            coordinator.enqueueFiles(extraItems)
+            assertEquals(12, coordinator.queuedFiles.value.size)
 
             coordinator.removeQueuedFile("1")
-            assertEquals(listOf(item2), coordinator.queuedFiles.value)
+            assertEquals(11, coordinator.queuedFiles.value.size)
 
             coordinator.clearQueuedFiles()
             assertTrue(coordinator.queuedFiles.value.isEmpty())

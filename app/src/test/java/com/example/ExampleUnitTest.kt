@@ -2,6 +2,9 @@ package com.example
 
 import com.example.data.FileStorageHelper
 import com.example.model.FileCategory
+import com.example.model.TransferBatchFileItem
+import com.example.model.TransferItemStatus
+import com.example.model.TransferProgressState
 import com.example.model.WireBatchManifest
 import com.example.model.WireHandshake
 import com.example.model.WireManifestItem
@@ -69,5 +72,31 @@ class ExampleUnitTest {
         assertEquals("0 ثانیه", FileStorageHelper.formatDuration(0))
         assertEquals("3 دقیقه و 20 ثانیه", FileStorageHelper.formatDuration(200))
         assertEquals("1 ساعت و 1 دقیقه و 5 ثانیه", FileStorageHelper.formatDuration(3665))
+    }
+
+    @Test
+    fun `progress state holds unlimited batch file statuses`() {
+        val items = (1..15).map { idx ->
+            TransferBatchFileItem(
+                id = "id-$idx",
+                name = "file_$idx.mp4",
+                sizeBytes = idx * 1024L,
+                category = FileCategory.VIDEO,
+                status = when {
+                    idx < 5 -> TransferItemStatus.DONE
+                    idx == 5 -> TransferItemStatus.IN_PROGRESS
+                    else -> TransferItemStatus.WAITING
+                }
+            )
+        }
+        val state = TransferProgressState(
+            isSending = false,
+            totalFiles = 15,
+            batchFiles = items
+        )
+        assertEquals(15, state.batchFiles.size)
+        assertEquals(TransferItemStatus.DONE, state.batchFiles[0].status)
+        assertEquals(TransferItemStatus.IN_PROGRESS, state.batchFiles[4].status)
+        assertEquals(TransferItemStatus.WAITING, state.batchFiles[14].status)
     }
 }

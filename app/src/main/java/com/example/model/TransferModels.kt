@@ -53,6 +53,20 @@ enum class ConnectionPhase {
     ERROR
 }
 
+enum class TransferItemStatus {
+    WAITING,
+    IN_PROGRESS,
+    DONE
+}
+
+data class TransferBatchFileItem(
+    val id: String,
+    val name: String,
+    val sizeBytes: Long,
+    val category: FileCategory,
+    val status: TransferItemStatus = TransferItemStatus.WAITING
+)
+
 data class TransferProgressState(
     val isSending: Boolean = true,
     val peerName: String = "",
@@ -68,7 +82,8 @@ data class TransferProgressState(
     val elapsedSeconds: Long = 0L,
     val startTimeMillis: Long = 0L,
     val completedCount: Int = 0,
-    val activeLanes: Int = 1
+    val activeLanes: Int = 1,
+    val batchFiles: List<TransferBatchFileItem> = emptyList()
 ) {
     val overallProgress: Float
         get() = if (totalBytes > 0L) (bytesTransferred.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
