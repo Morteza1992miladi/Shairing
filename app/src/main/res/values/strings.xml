@@ -204,4 +204,61 @@
     <string name="err_invalid_protocol">پروتکل نامعتبر است</string>
     <string name="err_invalid_handshake">اندازه پیام handshake نامعتبر است</string>
     <string name="err_invalid_packet">اندازه بسته داده نامعتبر است</string>
+
+    <!-- Home Compact Bridge & NFC Rows -->
+    <string name="home_send_shareit">ارسال به شریت</string>
+    <string name="home_receive_shareit">دریافت از شریت</string>
+    <string name="home_send_shareme">ارسال به شرمی</string>
+    <string name="home_receive_shareme">دریافت از شرمی</string>
+    <string name="home_send_nfc">ارسال به NFC</string>
+    <string name="home_receive_nfc">دریافت از NFC</string>
+
+    <!-- SHAREit / ShareMe Bridge Mode (Bluetooth + Wi-Fi + Location isolated to Bridge only) -->
+    <string name="bridge_title_send_shareit">ارسال به شریت (SHAREit)</string>
+    <string name="bridge_title_receive_shareit">دریافت از شریت (SHAREit)</string>
+    <string name="bridge_title_send_shareme">ارسال به شرمی (ShareMe)</string>
+    <string name="bridge_title_receive_shareme">دریافت از شرمی (ShareMe)</string>
+    <string name="bridge_radios_header">وضعیت بلوتوث، وای‌فای و موقعیت (فقط برای اتصال به %1$s)</string>
+    <string name="bridge_normal_note">توجه: در حالت عادی برنامه، بلوتوث و موقعیت کاملاً خاموش و غیرفعال باقی می‌مانند.</string>
+    <string name="bridge_radio_wifi">وای‌فای</string>
+    <string name="bridge_radio_bluetooth">بلوتوث</string>
+    <string name="bridge_radio_location">موقعیت مکانی</string>
+    <string name="bridge_status_on">روشن</string>
+    <string name="bridge_status_off">خاموش</string>
+    <string name="bridge_turn_on_all">روشن کردن خودکار / تنظیمات</string>
+    <string name="bridge_grant_bt_loc_perm">تأیید دسترسی بلوتوث و موقعیت</string>
+    <string name="bridge_pick_files_first">ابتدا فایل، عکس، ویدیو یا برنامه را انتخاب کنید</string>
+    <string name="bridge_qr_send_hint">با اسکن این کد QR در گوشی مقابل (شریت / شرمی / مرورگر)، تمام فایل‌های انتخابی مستقیماً دانلود می‌شوند:</string>
+    <string name="bridge_qr_receive_hint">برای دریافت از %1$s می‌توانید کد QR هات‌اسپات/وب آن را اسکن کنید یا این آدرس/QR دریافت را در گوشی مقابل باز کنید:</string>
+    <string name="bridge_scan_external_qr">اسکن QR شریت / شرمی</string>
+    <string name="bridge_direct_app_send">ارسال مستقیم به اپلیکیشن %1$s</string>
+    <string name="bridge_bluetooth_send">ارسال با بلوتوث</string>
+    <string name="bridge_open_external_app">باز کردن اپلیکیشن %1$s</string>
+    <string name="bridge_app_not_installed">برنامه %1$s روی این گوشی نصب نیست؛ از لینک یا کد QR وب استفاده کنید</string>
+    <string name="bridge_wifi_creds_found">اطلاعات وای‌فای یافت شد: %1$s</string>
+    <string name="bridge_wifi_password_copied">رمز وای‌فای (%1$s) کپی شد؛ به وای‌فای متصل شوید</string>
+    <string name="bridge_web_url_label">آدرس انتقال مستقیم: %1$s</string>
+    <string name="bridge_received_count">%1$d فایل دریافت و در پوشه‌های مجزا ذخیره شد</string>
+
+    <!-- NFC Transfer -->
+    <string name="nfc_hce_service_desc">تبادل فایل، عکس، ویدیو و نوشته با NFC در SimpleShare</string>
+    <string name="nfc_title_send">ارسال با NFC</string>
+    <string name="nfc_title_receive">دریافت با NFC</string>
+    <string name="nfc_not_supported">این گوشی از سخت‌افزار NFC پشتیبانی نمی‌کند</string>
+    <string name="nfc_disabled_warning">NFC گوشی خاموش است. برای ادامه آن را روشن کنید.</string>
+    <string name="nfc_turn_on_btn">روشن کردن NFC</string>
+    <string name="nfc_ready_status">NFC روشن و آماده اتصال است</string>
+    <string name="nfc_send_text_label">ارسال متن / نوشته فوری با NFC</string>
+    <string name="nfc_send_text_hint">متن، لینک یا یادداشت خود را بنویسید…</string>
+    <string name="nfc_pick_files_btn">انتخاب عکس، ویدیو، برنامه یا فایل</string>
+    <string name="nfc_files_ready_summary">%1$d فایل آماده ارسال با تماس NFC</string>
+    <string name="nfc_tap_to_send_hint">پشت دو گوشی را به هم نزدیک کنید تا ارسال فایل یا متن به صورت خودکار آغاز شود.</string>
+    <string name="nfc_tap_to_receive_hint">پشت گوشی خود را به گوشی فرستنده نزدیک کنید؛ فایل‌ها، ویدیوها، عکس‌ها و نوشته‌ها خودکار دریافت می‌شوند.</string>
+    <string name="nfc_received_text_title">نوشته دریافت‌شده با NFC:</string>
+    <string name="nfc_received_text_saved">نوشته با موفقیت دریافت و در پوشه فایل‌ها ذخیره شد</string>
+    <string name="nfc_copy_text">کپی متن</string>
+    <string name="nfc_text_copied">متن کپی شد</string>
+    <string name="nfc_payload_sent">اطلاعات اتصال / نوشته با NFC ارسال شد!</string>
+    <string name="nfc_connecting_peer">دستگاه از طریق NFC شناسایی شد؛ در حال برقراری انتقال پرسرعت…</string>
+    <string name="nfc_write_error">خطا در تبادل NFC؛ گوشی‌ها را دوباره نزدیک هم نگه دارید</string>
 </resources>

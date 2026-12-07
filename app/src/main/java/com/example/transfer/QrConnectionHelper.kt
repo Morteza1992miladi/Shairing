@@ -51,6 +51,57 @@ object QrConnectionHelper {
         return null
     }
 
+    fun decodeExternalQr(rawText: String): com.example.model.ExternalQrParseResult {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) return com.example.model.ExternalQrParseResult.Unsupported
+
+        decodePayload(trimmed)?.let {
+            return com.example.model.ExternalQrParseResult.SimpleSharePair(it)
+        }
+
+        if (trimmed.startsWith("WIFI:", ignoreCase = true)) {
+            val body = trimmed.substring(5)
+            val fields = body.split(';').mapNotNull { part ->
+                val idx = part.indexOf(':')
+                if (idx > 0) part.substring(0, idx).uppercase() to part.substring(idx + 1) else null
+            }.toMap()
+            val ssid = fields["S"].orEmpty().trim()
+            if (ssid.isNotEmpty()) {
+                return com.example.model.ExternalQrParseResult.WifiCredentials(
+                    ssid = ssid,
+                    password = fields["P"].orEmpty(),
+                    security = fields["T"].orEmpty().ifBlank { "WPA" }
+                )
+            }
+        }
+
+        if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            return com.example.model.ExternalQrParseResult.WebUrl(trimmed)
+        }
+
+        if (trimmed.startsWith("{")) {
+            val ssidMatch = Regex("\"(?:ssid|wifiName|networkName)\"\\s*:\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+                .find(trimmed)
+            val pwdMatch = Regex("\"(?:pwd|pass|password|passphrase)\"\\s*:\\s*\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+                .find(trimmed)
+            if (ssidMatch != null) {
+                return com.example.model.ExternalQrParseResult.WifiCredentials(
+                    ssid = ssidMatch.groupValues[1],
+                    password = pwdMatch?.groupValues?.get(1).orEmpty()
+                )
+            }
+            val urlMatch = Regex("\"(?:url|webUrl)\"\\s*:\\s*\"(https?://[^\"]+)\"", RegexOption.IGNORE_CASE)
+                .find(trimmed)
+            if (urlMatch != null) {
+                return com.example.model.ExternalQrParseResult.WebUrl(urlMatch.groupValues[1])
+            }
+        }
+
+        return com.example.model.ExternalQrParseResult.Unsupported
+    }
+
     fun generateQrBitmap(content: String, sizePx: Int = 560): Bitmap? {
         if (content.isBlank() || sizePx <= 0) return null
         return runCatching {

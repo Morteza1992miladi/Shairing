@@ -1,6 +1,8 @@
 package com.example.data
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
@@ -15,6 +17,20 @@ data class SupportedLanguage(
     val englishName: String,
     val isRtl: Boolean = false
 )
+
+private class LocalizedContextWrapper(
+    base: Context,
+    private val localizedResContext: Context
+) : ContextWrapper(base) {
+    override fun getResources(): Resources = localizedResContext.resources
+    override fun getAssets(): AssetManager = localizedResContext.assets
+    override fun createConfigurationContext(overrideConfiguration: Configuration): Context {
+        return LocalizedContextWrapper(
+            base = baseContext,
+            localizedResContext = localizedResContext.createConfigurationContext(overrideConfiguration)
+        )
+    }
+}
 
 object AppLanguageHelper {
 
@@ -73,8 +89,10 @@ object AppLanguageHelper {
 
     fun updateActiveLanguageTag(tag: String) {
         currentLanguageTag = tag.ifBlank { "fa" }
-        val locale = resolveLocale(currentLanguageTag)
-        Locale.setDefault(locale)
+        runCatching {
+            val locale = resolveLocale(currentLanguageTag)
+            Locale.setDefault(locale)
+        }
     }
 
     fun resolveLocale(tag: String): Locale {
@@ -90,20 +108,24 @@ object AppLanguageHelper {
         return when (tag) {
             "zh-CN" -> Locale.SIMPLIFIED_CHINESE
             "zh-TW" -> Locale.TRADITIONAL_CHINESE
-            "zh-HK" -> Locale("zh", "TW")
+            "zh-HK" -> Locale.forLanguageTag("zh-Hant-TW")
             else -> Locale.forLanguageTag(tag)
         }
     }
 
     fun isRtl(tag: String): Boolean {
         if (tag == TAG_SYSTEM || tag.isBlank()) {
-            val locale = resolveLocale(TAG_SYSTEM)
-            return TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL
+            return runCatching {
+                val locale = resolveLocale(TAG_SYSTEM)
+                TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL
+            }.getOrDefault(false)
         }
         val entry = supportedLanguages.firstOrNull { it.tag.equals(tag, ignoreCase = true) }
         if (entry != null) return entry.isRtl
-        val locale = resolveLocale(tag)
-        return TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL
+        return runCatching {
+            val locale = resolveLocale(tag)
+            TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL
+        }.getOrDefault(false)
     }
 
     fun layoutDirectionFor(tag: String): LayoutDirection {
@@ -111,11 +133,15 @@ object AppLanguageHelper {
     }
 
     fun createLocalizedContext(base: Context, tag: String = currentLanguageTag): Context {
-        val locale = resolveLocale(tag)
-        val config = Configuration(base.resources.configuration)
-        config.setLocale(locale)
-        config.setLayoutDirection(locale)
-        return base.createConfigurationContext(config)
+        return runCatching {
+            val locale = resolveLocale(tag)
+            val config = Configuration(base.resources.configuration)
+            config.setLocale(locale)
+            config.setLayoutDirection(locale)
+            val resContext = base.createConfigurationContext(config)
+            // Keep ContextWrapper -> base chain intact so Activity/ActivityResultRegistryOwner stay resolvable!
+            LocalizedContextWrapper(base, resContext)
+        }.getOrDefault(base)
     }
 
     fun findLanguage(tag: String): SupportedLanguage {

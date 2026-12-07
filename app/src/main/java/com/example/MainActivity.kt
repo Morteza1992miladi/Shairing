@@ -3,6 +3,7 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -37,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +51,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -57,7 +60,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.AppLanguageHelper
+import com.example.model.BridgeSessionRequest
 import com.example.ui.MainViewModel
+import com.example.ui.components.BridgeTransferDialog
+import com.example.ui.components.NfcTransferDialog
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.RadarScreen
@@ -87,6 +93,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) {
             viewModel.handleIncomingShareIntent(intent)
+            viewModel.handleIncomingNfcIntent(intent)
         }
         setContent {
             val themePreference by viewModel.themePreference.collectAsStateWithLifecycle()
@@ -103,7 +110,9 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedContext.resources.configuration,
-                LocalLayoutDirection provides layoutDirection
+                LocalLayoutDirection provides layoutDirection,
+                LocalActivityResultRegistryOwner provides this@MainActivity,
+                LocalLifecycleOwner provides this@MainActivity
             ) {
                 ShetabFileTheme(themePreference = themePreference) {
                     ShetabFileApp(viewModel = viewModel)
@@ -116,6 +125,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         viewModel.handleIncomingShareIntent(intent)
+        viewModel.handleIncomingNfcIntent(intent)
     }
 }
 
@@ -143,7 +153,15 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val is5GhzSupported by viewModel.is5GhzSupported.collectAsStateWithLifecycle()
     val activeLanesCount by viewModel.activeLanesCount.collectAsStateWithLifecycle()
     val shareRadarSignal by viewModel.shareRadarSignal.collectAsStateWithLifecycle()
+    val bridgeRadioState by viewModel.bridgeRadioState.collectAsStateWithLifecycle()
+    val bridgeHttpPort by viewModel.bridgeHttpPort.collectAsStateWithLifecycle()
+    val bridgeReceivedCount by viewModel.bridgeReceivedCount.collectAsStateWithLifecycle()
+    val nfcStatus by viewModel.nfcStatus.collectAsStateWithLifecycle()
+    val nfcReceivedText by viewModel.nfcReceivedText.collectAsStateWithLifecycle()
+    val nfcFeedbackMessage by viewModel.nfcFeedbackMessage.collectAsStateWithLifecycle()
     var lastHandledShareSignal by rememberSaveable { mutableIntStateOf(0) }
+    var activeBridgeSession by remember { mutableStateOf<BridgeSessionRequest?>(null) }
+    var activeNfcSending by remember { mutableStateOf<Boolean?>(null) }
 
     val tabs = listOf(
         NavTab(HomeRoute, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
@@ -165,6 +183,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     LaunchedEffect(shareRadarSignal) {
         if (shareRadarSignal > lastHandledShareSignal) {
             lastHandledShareSignal = shareRadarSignal
+            activeNfcSending = null
+            activeBridgeSession = null
             navigateToTab(RadarRoute)
         }
     }
@@ -255,6 +275,13 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                                 viewModel.prepareReceiveMode()
                                 navigateToTab(RadarRoute)
                             },
+                            onOpenBridge = { target, isSending ->
+                                activeBridgeSession = BridgeSessionRequest(target, isSending)
+                            },
+                            onOpenNfc = { isSending ->
+                                viewModel.clearNfcFeedback()
+                                activeNfcSending = isSending
+                            },
                             onGoToHistory = { navigateToTab(HistoryRoute) },
                             modifier = Modifier
                                 .widthIn(max = 720.dp)
@@ -339,5 +366,45 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                 }
             }
         }
+    }
+
+    activeBridgeSession?.let { req ->
+        BridgeTransferDialog(
+            target = req.target,
+            isSending = req.isSending,
+            radioState = bridgeRadioState,
+            localIpAddress = localIpAddress,
+            httpPort = bridgeHttpPort,
+            receivedCount = bridgeReceivedCount,
+            queuedFiles = queuedFiles,
+            onStartSession = viewModel::startBridgeSession,
+            onStopSession = viewModel::stopBridgeSession,
+            onRefreshRadios = viewModel::refreshBridgeRadioState,
+            onAddUris = { uris -> viewModel.addPickedUris(uris) },
+            onAddSelectedFiles = { files -> viewModel.addSelectedFiles(files) },
+            onScanExternalQr = viewModel::handleBridgeQrScanned,
+            onDismiss = { activeBridgeSession = null }
+        )
+    }
+
+    activeNfcSending?.let { isSending ->
+        NfcTransferDialog(
+            isSending = isSending,
+            nfcStatus = nfcStatus,
+            queuedFiles = queuedFiles,
+            receivedText = nfcReceivedText,
+            feedbackMessage = nfcFeedbackMessage,
+            onRefreshStatus = viewModel::refreshNfcStatus,
+            onPrepareSender = viewModel::prepareNfcSenderSession,
+            onPrepareReceiver = viewModel::prepareNfcReceiverSession,
+            onDeactivate = viewModel::deactivateNfcSession,
+            onBuildOutgoingPayload = viewModel::buildOutgoingNfcPayload,
+            onExchanged = viewModel::handleNfcExchangeCompleted,
+            onIncomingPayload = viewModel::handleIncomingNfcPayload,
+            onWriteError = viewModel::reportNfcWriteError,
+            onAddUris = { uris -> viewModel.addPickedUris(uris) },
+            onAddSelectedFiles = { files -> viewModel.addSelectedFiles(files) },
+            onDismiss = { activeNfcSending = null }
+        )
     }
 }

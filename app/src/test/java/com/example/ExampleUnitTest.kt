@@ -202,4 +202,25 @@ class ExampleUnitTest {
         assertEquals("fa", AppLanguageHelper.findLanguage("unknown-xyz").tag)
         assertEquals("ja", AppLanguageHelper.findLanguage("ja").tag)
     }
+
+    @Test
+    fun `external bridge qr decoding handles ShareMe wifi and web share urls`() {
+        val wifiQr = QrConnectionHelper.decodeExternalQr("WIFI:T:WPA;S:AndroidShare_8514;P:99887766;;")
+        assertTrue(wifiQr is com.example.model.ExternalQrParseResult.WifiCredentials)
+        val creds = wifiQr as com.example.model.ExternalQrParseResult.WifiCredentials
+        assertEquals("AndroidShare_8514", creds.ssid)
+        assertEquals("99887766", creds.password)
+
+        val webQr = QrConnectionHelper.decodeExternalQr("http://192.168.49.1:8991")
+        assertTrue(webQr is com.example.model.ExternalQrParseResult.WebUrl)
+        assertEquals("http://192.168.49.1:8991", (webQr as com.example.model.ExternalQrParseResult.WebUrl).url)
+
+        val nfcPayload = com.example.model.NfcExchangePayload(
+            kind = "TEXT",
+            text = "سلام دنیا"
+        )
+        val encoded = TransferProtocol.json.encodeToString(nfcPayload)
+        val decoded = TransferProtocol.json.decodeFromString<com.example.model.NfcExchangePayload>(encoded)
+        assertEquals(nfcPayload, decoded)
+    }
 }

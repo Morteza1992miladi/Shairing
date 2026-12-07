@@ -13,27 +13,46 @@ import com.example.data.FileStorageHelper
 import com.example.data.StorageFolderConfig
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
+import com.example.model.ExternalQrParseResult
+import com.example.model.FileCategory
+import com.example.model.NfcExchangePayload
 import com.example.model.SelectedFileItem
 import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferHistoryRecord
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
+import com.example.transfer.BridgeInteroperabilityManager
+import com.example.transfer.BridgeRadioState
+import com.example.transfer.LocalHttpBridgeServer
+import com.example.transfer.NfcHardwareStatus
+import com.example.transfer.NfcTransferManager
+import com.example.transfer.QrConnectionHelper
+import com.example.transfer.SimpleShareNfcHceService
 import com.example.transfer.TransferCoordinator
+import com.example.transfer.TransferProtocol
 import com.example.ui.theme.ThemePreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
     private val prefsRepo = AppPreferencesRepository(appContext)
     private val coordinator = TransferCoordinator(appContext, prefsRepo)
+
+    private val httpBridgeServer = LocalHttpBridgeServer(
+        context = appContext,
+        storageConfigProvider = { prefsRepo.storageConfig.first() },
+        onFilesReceived = { records -> prefsRepo.addHistoryRecords(records) }
+    )
 
     val deviceNickname: StateFlow<String> = prefsRepo.deviceNickname
         .stateIn(
@@ -65,14 +84,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val is5GhzSupported: StateFlow<Boolean> = coordinator.wifiDirectManager.is5GhzSupported
     val activeLanesCount: StateFlow<Int> = coordinator.activeLanesCount
     val receiverQrPayload: StateFlow<SimpleShareQrPayload> = coordinator.receiverQrPayload
-
     val queuedFiles: StateFlow<List<SelectedFileItem>> = coordinator.queuedFiles
+
+    val bridgeHttpPort: StateFlow<Int?> = httpBridgeServer.activePort
+    val bridgeReceivedCount: StateFlow<Int> = httpBridgeServer.receivedCount
+
+    private val _bridgeRadioState = MutableStateFlow(BridgeRadioState())
+    val bridgeRadioState: StateFlow<BridgeRadioState> = _bridgeRadioState.asStateFlow()
+
+    private val _nfcStatus = MutableStateFlow(NfcTransferManager.inspectStatus(appContext))
+    val nfcStatus: StateFlow<NfcHardwareStatus> = _nfcStatus.asStateFlow()
+
+    private val _nfcReceivedText = MutableStateFlow<String?>(null)
+    val nfcReceivedText: StateFlow<String?> = _nfcReceivedText.asStateFlow()
+
+    private val _nfcFeedbackMessage = MutableStateFlow<String?>(null)
+    val nfcFeedbackMessage: StateFlow<String?> = _nfcFeedbackMessage.asStateFlow()
 
     private val _shareRadarSignal = MutableStateFlow(0)
     val shareRadarSignal: StateFlow<Int> = _shareRadarSignal.asStateFlow()
 
     private val _hasWifiPermission = MutableStateFlow(coordinator.hasWifiPermission())
     val hasWifiPermission: StateFlow<Boolean> = _hasWifiPermission.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            queuedFiles.collect { files ->
+                httpBridgeServer.updateSharedFiles(files)
+            }
+        }
+        viewModelScope.launch {
+            receiverQrPayload.collect { payload ->
+                SimpleShareNfcHceService.receiverPairJsonBytes =
+                    QrConnectionHelper.encodePayload(payload).toByteArray(Charsets.UTF_8)
+            }
+        }
+    }
 
     fun refreshPermissionState() {
         _hasWifiPermission.value = coordinator.hasWifiPermission()
@@ -128,6 +175,169 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    // --- SHAREit / ShareMe Isolated Bridge Functions ---
+
+    fun refreshBridgeRadioState() {
+        _bridgeRadioState.value = BridgeInteroperabilityManager.inspectRadioState(appContext)
+    }
+
+    fun startBridgeSession(sendingMode: Boolean, peerLabel: String) {
+        refreshBridgeRadioState()
+        coordinator.lanNsdManager.refreshLocalIp()
+        httpBridgeServer.start(
+            sendingMode = sendingMode,
+            files = queuedFiles.value,
+            label = peerLabel
+        )
+    }
+
+    fun stopBridgeSession() {
+        httpBridgeServer.stop()
+    }
+
+    fun handleBridgeQrScanned(rawText: String): ExternalQrParseResult {
+        val parsed = QrConnectionHelper.decodeExternalQr(rawText)
+        if (parsed is ExternalQrParseResult.SimpleSharePair) {
+            coordinator.connectByQrCode(QrConnectionHelper.encodePayload(parsed.payload))
+            _shareRadarSignal.value += 1
+        }
+        return parsed
+    }
+
+    // --- NFC Functions ---
+
+    fun refreshNfcStatus() {
+        _nfcStatus.value = NfcTransferManager.inspectStatus(appContext)
+    }
+
+    fun prepareNfcReceiverSession() {
+        refreshNfcStatus()
+        coordinator.activateReceiverMode()
+        SimpleShareNfcHceService.receiverPairJsonBytes =
+            QrConnectionHelper.encodePayload(receiverQrPayload.value).toByteArray(Charsets.UTF_8)
+        SimpleShareNfcHceService.onIncomingJsonReceived = { rawJson ->
+            val payload = runCatching {
+                TransferProtocol.json.decodeFromString<NfcExchangePayload>(rawJson)
+            }.getOrNull()
+            if (payload != null) {
+                handleIncomingNfcPayload(payload)
+            }
+        }
+    }
+
+    fun prepareNfcSenderSession() {
+        refreshNfcStatus()
+        coordinator.lanNsdManager.refreshLocalIp()
+        SimpleShareNfcHceService.onIncomingJsonReceived = null
+    }
+
+    fun deactivateNfcSession() {
+        SimpleShareNfcHceService.onIncomingJsonReceived = null
+    }
+
+    fun buildOutgoingNfcPayload(textInput: String): NfcExchangePayload {
+        val cleanText = textInput.trim()
+        return if (cleanText.isNotEmpty() && queuedFiles.value.isEmpty()) {
+            NfcExchangePayload(kind = "TEXT", text = cleanText)
+        } else if (cleanText.isNotEmpty() && queuedFiles.value.isNotEmpty()) {
+            NfcExchangePayload(
+                kind = "PAIR",
+                text = cleanText,
+                pair = receiverQrPayload.value
+            )
+        } else {
+            NfcExchangePayload(
+                kind = "PAIR",
+                pair = receiverQrPayload.value
+            )
+        }
+    }
+
+    fun handleNfcExchangeCompleted(remotePair: SimpleShareQrPayload?, sentPayload: NfcExchangePayload) {
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        if (remotePair != null && queuedFiles.value.isNotEmpty()) {
+            _nfcFeedbackMessage.value = lctx.getString(R.string.nfc_connecting_peer)
+            coordinator.setRoleAndActivate(TransferRole.SENDER)
+            coordinator.connectByQrCode(QrConnectionHelper.encodePayload(remotePair))
+            _shareRadarSignal.value += 1
+        } else {
+            _nfcFeedbackMessage.value = lctx.getString(R.string.nfc_payload_sent)
+            if (sentPayload.kind == "PAIR" && queuedFiles.value.isNotEmpty()) {
+                coordinator.activateReceiverMode()
+                coordinator.setRoleAndActivate(TransferRole.SENDER)
+            }
+        }
+    }
+
+    fun handleIncomingNfcIntent(intent: Intent?) {
+        val payload = NfcTransferManager.extractPayloadFromNdefIntent(intent) ?: return
+        handleIncomingNfcPayload(payload)
+    }
+
+    fun handleIncomingNfcPayload(payload: NfcExchangePayload) {
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        if (payload.text.isNotBlank()) {
+            _nfcReceivedText.value = payload.text
+            viewModelScope.launch(Dispatchers.IO) {
+                val cfg = prefsRepo.storageConfig.first()
+                val fileName = "NFC_Note_${System.currentTimeMillis()}.txt"
+                val dest = FileStorageHelper.createIncomingDestination(
+                    context = appContext,
+                    rawFileName = fileName,
+                    mimeType = "text/plain",
+                    category = FileCategory.DOCUMENT,
+                    storageConfig = cfg
+                )
+                val bytes = payload.text.toByteArray(Charsets.UTF_8)
+                runCatching {
+                    dest.outputStream.use { out ->
+                        out.write(bytes)
+                        out.flush()
+                    }
+                    dest.finalizeFile()
+                    prefsRepo.addHistoryRecords(
+                        listOf(
+                            TransferHistoryRecord(
+                                id = UUID.randomUUID().toString(),
+                                fileName = fileName,
+                                sizeBytes = bytes.size.toLong(),
+                                mimeType = "text/plain",
+                                category = FileCategory.DOCUMENT,
+                                peerName = "NFC",
+                                isIncoming = true,
+                                savedUriString = dest.uri.toString(),
+                                timestampMillis = System.currentTimeMillis()
+                            )
+                        )
+                    )
+                }.onFailure { dest.discardFile() }
+            }
+            _nfcFeedbackMessage.value = lctx.getString(R.string.nfc_received_text_saved)
+        }
+
+        val pair = payload.pair
+        if (pair != null && payload.kind == "PAIR") {
+            _nfcFeedbackMessage.value = lctx.getString(R.string.nfc_connecting_peer)
+            coordinator.connectByQrCode(QrConnectionHelper.encodePayload(pair))
+            _shareRadarSignal.value += 1
+        }
+    }
+
+    fun clearNfcFeedback() {
+        _nfcFeedbackMessage.value = null
+    }
+
+    fun clearNfcReceivedText() {
+        _nfcReceivedText.value = null
+    }
+
+    fun reportNfcWriteError() {
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        _nfcFeedbackMessage.value = lctx.getString(R.string.nfc_write_error)
+    }
+
+    // --- Standard Transfer Controls ---
 
     fun removeQueuedFile(id: String) {
         coordinator.removeQueuedFile(id)
@@ -274,6 +484,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        SimpleShareNfcHceService.onIncomingJsonReceived = null
+        httpBridgeServer.stop()
         coordinator.release()
     }
 }

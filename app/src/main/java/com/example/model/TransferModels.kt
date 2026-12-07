@@ -166,3 +166,35 @@ data class SimpleShareQrPayload(
     val p2pPass: String? = null,
     val p2pMac: String? = null
 )
+
+enum class ExternalBridgeTarget(
+    val packageName: String,
+    val displayName: String
+) {
+    SHAREIT("com.lenovo.anyshare.gps", "SHAREit"),
+    SHAREME("com.xiaomi.midrop", "ShareMe")
+}
+
+data class BridgeSessionRequest(
+    val target: ExternalBridgeTarget,
+    val isSending: Boolean
+)
+
+@Serializable
+data class NfcExchangePayload(
+    val app: String = "SimpleShare",
+    val kind: String = "PAIR", // "PAIR" or "TEXT"
+    val text: String = "",
+    val pair: SimpleShareQrPayload? = null
+)
+
+sealed interface ExternalQrParseResult {
+    data class SimpleSharePair(val payload: SimpleShareQrPayload) : ExternalQrParseResult
+    data class WifiCredentials(
+        val ssid: String,
+        val password: String = "",
+        val security: String = "WPA"
+    ) : ExternalQrParseResult
+    data class WebUrl(val url: String) : ExternalQrParseResult
+    data object Unsupported : ExternalQrParseResult
+}

@@ -126,9 +126,11 @@ class WifiDirectManager(private val context: Context) {
     }
 
     fun initialize() {
-        if (manager == null) return
+        val mgr = manager ?: return
         if (channel == null) {
-            channel = manager.initialize(context, Looper.getMainLooper(), null)
+            channel = runCatching {
+                mgr.initialize(context, Looper.getMainLooper(), null)
+            }.getOrNull()
         }
         if (!isReceiverRegistered) {
             val filter = IntentFilter().apply {
@@ -137,13 +139,15 @@ class WifiDirectManager(private val context: Context) {
                 addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
                 addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
             }
-            ContextCompat.registerReceiver(
-                context,
-                receiver,
-                filter,
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-            isReceiverRegistered = true
+            runCatching {
+                ContextCompat.registerReceiver(
+                    context,
+                    receiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                isReceiverRegistered = true
+            }
         }
     }
 

@@ -84,7 +84,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun QrScannerDialog(
     discoveredPeersCount: Int,
     onQrScanned: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    allowExternalQr: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -126,7 +127,12 @@ fun QrScannerDialog(
                     if (handledScan.get()) return@addOnSuccessListener
                     val firstRaw = barcodes.firstNotNullOfOrNull { it.rawValue?.trim() }
                     if (!firstRaw.isNullOrEmpty()) {
-                        if (QrConnectionHelper.decodePayload(firstRaw) != null) {
+                        val validQr = if (allowExternalQr) {
+                            QrConnectionHelper.decodeExternalQr(firstRaw) !is com.example.model.ExternalQrParseResult.Unsupported
+                        } else {
+                            QrConnectionHelper.decodePayload(firstRaw) != null
+                        }
+                        if (validQr) {
                             if (handledScan.compareAndSet(false, true)) {
                                 ContextCompat.getMainExecutor(context).execute {
                                     onQrScanned(firstRaw)
