@@ -263,4 +263,62 @@ class ExampleUnitTest {
         assertFalse(decoded.allowProfileDownload)
         assertEquals("abc123==", decoded.profilePhotoBase64)
     }
+
+    @Test
+    fun `standalone bridge decodes shareit midrop ftp and json payloads`() {
+        val shareItQr = QrConnectionHelper.decodeExternalQr(
+            "shareit://connect?ssid=DIRECT-SH-123&pwd=pass9988&ip=192.168.43.1&port=2999"
+        )
+        assertTrue(shareItQr is com.example.model.ExternalQrParseResult.WifiCredentials)
+        val shareItCreds = shareItQr as com.example.model.ExternalQrParseResult.WifiCredentials
+        assertEquals("DIRECT-SH-123", shareItCreds.ssid)
+        assertEquals("pass9988", shareItCreds.password)
+        assertEquals("http://192.168.43.1:2999", shareItCreds.url)
+        assertEquals("192.168.43.1", shareItCreds.hostIp)
+        assertEquals(2999, shareItCreds.port)
+
+        val midropUrlQr = QrConnectionHelper.decodeExternalQr(
+            "midrop://pair?weburl=http%3A%2F%2F192.168.49.1%3A8080"
+        )
+        assertTrue(midropUrlQr is com.example.model.ExternalQrParseResult.WebUrl)
+        assertEquals(
+            "http://192.168.49.1:8080",
+            (midropUrlQr as com.example.model.ExternalQrParseResult.WebUrl).url
+        )
+
+        val ftpQr = QrConnectionHelper.decodeExternalQr("ftp://192.168.43.1:2121")
+        assertTrue(ftpQr is com.example.model.ExternalQrParseResult.WebUrl)
+        assertEquals("ftp://192.168.43.1:2121", (ftpQr as com.example.model.ExternalQrParseResult.WebUrl).url)
+
+        val jsonQr = QrConnectionHelper.decodeExternalQr(
+            """{"ssid":"AndroidShare_9012","pass":"secret12","ip":"192.168.49.1","port":8991}"""
+        )
+        assertTrue(jsonQr is com.example.model.ExternalQrParseResult.WifiCredentials)
+        val jsonCreds = jsonQr as com.example.model.ExternalQrParseResult.WifiCredentials
+        assertEquals("AndroidShare_9012", jsonCreds.ssid)
+        assertEquals("secret12", jsonCreds.password)
+        assertEquals("http://192.168.49.1:8991", jsonCreds.url)
+    }
+
+    @Test
+    fun `bridge http client normalizes urls and parses html file links`() {
+        assertEquals("http://192.168.43.1:2999", com.example.transfer.BridgeHttpClient.normalizeUrl("192.168.43.1:2999"))
+        assertEquals("https://192.168.1.5:8443", com.example.transfer.BridgeHttpClient.normalizeUrl("https://192.168.1.5:8443"))
+        assertEquals("ftp://192.168.43.1:2121", com.example.transfer.BridgeHttpClient.normalizeUrl("ftp://192.168.43.1:2121"))
+
+        val sampleHtml = """
+            <html><body>
+              <a href="/download/0">photo_01.jpg</a>
+              <a href="/files/movie.mp4">Download</a>
+              <a href="/">Home</a>
+              <a href="javascript:void(0)">Ignore</a>
+            </body></html>
+        """.trimIndent()
+        val entries = com.example.transfer.BridgeHttpClient.parseHtmlFileLinks("http://192.168.43.1:8991", sampleHtml)
+        assertEquals(2, entries.size)
+        assertEquals("photo_01.jpg", entries[0].name)
+        assertEquals("http://192.168.43.1:8991/download/0", entries[0].url)
+        assertEquals("movie.mp4", entries[1].name)
+        assertEquals("http://192.168.43.1:8991/files/movie.mp4", entries[1].url)
+    }
 }

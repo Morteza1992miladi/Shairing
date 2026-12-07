@@ -254,4 +254,30 @@
     <string name="customize_move_up">上へ</string>
     <string name="customize_move_down">下へ</string>
     <string name="customize_reset_btn">初期設定に戻す</string>
+
+    <string name="send_sheet_videos_desc">端末内の動画やムービーを素早く選択</string>
+    <string name="portal_download_btn">ダウンロード</string>
+    <string name="portal_send_header">ダイレクト共有 (%1$s)</string>
+    <string name="portal_receive_header">(%1$s) へファイルを送信</string>
+    <string name="portal_send_btn">ファイルを送信</string>
+    <string name="portal_upload_success">%1$d 件のファイルを受信して保存しました！</string>
+    <string name="portal_send_more">さらにファイルを送信</string>
+    <string name="bridge_standalone_badge">%1$s と直接同期 — %1$s アプリのインストール不要</string>
+    <string name="bridge_connect_panel_title">%1$s と直接接続して同期</string>
+    <string name="bridge_probe_hotspot_btn">接続中のホットスポットを自動検出</string>
+    <string name="bridge_manual_endpoint_hint">IPアドレスまたはURL (例: 192.168.43.1)</string>
+    <string name="bridge_nearby_devices_title">検出された近くの端末</string>
+    <string name="bridge_bt_paired_list">ペアリング済みBluetooth端末: %1$s</string>
+    <string name="bridge_direct_sync_send">接続中の %1$s へ直接送信</string>
+    <string name="bridge_link_copied">転送リンクをコピーしました</string>
+    <string name="bridge_download_all">すべてダウンロード</string>
+    <string name="bridge_open_web_portal">ブラウザで転送ページを開く</string>
+    <string name="bridge_joining_hotspot">ホットスポット %1$s に接続中…</string>
+    <string name="bridge_hotspot_connected_no_server">ホットスポットに接続しました。自動で表示されない場合はIPを入力するかWeb QRをスキャンしてください</string>
+    <string name="bridge_probing_device">相手端末を検索して同期中…</string>
+    <string name="bridge_upload_success_count">%1$d 件のファイルを相手端末へ送信しました</string>
+    <string name="bridge_remote_no_files">このアドレスにファイルサーバーが見つかりません。下のQRまたはリンクをご利用ください</string>
+    <string name="bridge_remote_files_found">ダウンロード可能なファイル %1$d 件が見つかりました</string>
+    <string name="bridge_remote_endpoint_ready">%1$s に接続済み — 送信準備完了</string>
+    <string name="bridge_download_single_done">%1$s をダウンロードして保存しました</string>
 </resources>

@@ -296,4 +296,30 @@
     <string name="customize_move_up">Move up</string>
     <string name="customize_move_down">Move down</string>
     <string name="customize_reset_btn">Reset to default</string>
+
+    <string name="send_sheet_videos_desc">Browse movies and video clips from your gallery</string>
+    <string name="portal_download_btn">Download</string>
+    <string name="portal_send_header">Direct Share (%1$s)</string>
+    <string name="portal_receive_header">Send files to (%1$s)</string>
+    <string name="portal_send_btn">Send Files</string>
+    <string name="portal_upload_success">%1$d files received and saved!</string>
+    <string name="portal_send_more">Send more files</string>
+    <string name="bridge_standalone_badge">Direct %1$s sync — works without installing %1$s on this phone</string>
+    <string name="bridge_connect_panel_title">Connect &amp; sync directly with %1$s</string>
+    <string name="bridge_probe_hotspot_btn">Auto-detect connected Hotspot</string>
+    <string name="bridge_manual_endpoint_hint">IP address or URL (e.g. 192.168.43.1)</string>
+    <string name="bridge_nearby_devices_title">Nearby discovered devices</string>
+    <string name="bridge_bt_paired_list">Paired Bluetooth devices: %1$s</string>
+    <string name="bridge_direct_sync_send">Send directly to connected %1$s</string>
+    <string name="bridge_link_copied">Transfer link copied</string>
+    <string name="bridge_download_all">Download all</string>
+    <string name="bridge_open_web_portal">Open transfer page in browser</string>
+    <string name="bridge_joining_hotspot">Connecting to hotspot %1$s…</string>
+    <string name="bridge_hotspot_connected_no_server">Connected to hotspot; enter the peer IP or scan its Web QR if files do not appear automatically</string>
+    <string name="bridge_probing_device">Searching and syncing with peer endpoint…</string>
+    <string name="bridge_upload_success_count">%1$d files uploaded to the peer device</string>
+    <string name="bridge_remote_no_files">No file server found at that address; use QR or link below</string>
+    <string name="bridge_remote_files_found">%1$d files ready to download</string>
+    <string name="bridge_remote_endpoint_ready">Connected to %1$s — ready to send files</string>
+    <string name="bridge_download_single_done">Downloaded &amp; saved %1$s</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,7 +80,8 @@ import com.example.ui.theme.EmeraldSurge
 fun InstalledAppsDialog(
     onConfirmApps: (List<SelectedFileItem>) -> Unit,
     onOpenApkFileManager: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    backgroundPhotoPath: String? = null
 ) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
@@ -115,16 +118,16 @@ fun InstalledAppsDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
+        ProvideOverlayLocalization {
+            BackHandler(onBack = onDismiss)
+            ThemedFullScreenBackdrop(backgroundPhotoPath = backgroundPhotoPath) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .navigationBarsPadding()
+                ) {
                 // Top Header Bar
                 Row(
                     modifier = Modifier
@@ -362,6 +365,7 @@ fun InstalledAppsDialog(
             }
         }
     }
+}
 }
 
 @Composable

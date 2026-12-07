@@ -254,4 +254,30 @@
     <string name="customize_move_up">Вверх</string>
     <string name="customize_move_down">Вниз</string>
     <string name="customize_reset_btn">Сбросить настройки</string>
+
+    <string name="send_sheet_videos_desc">Быстрый выбор видео и фильмов из галереи</string>
+    <string name="portal_download_btn">Скачать</string>
+    <string name="portal_send_header">Прямой обмен (%1$s)</string>
+    <string name="portal_receive_header">Отправить файлы (%1$s)</string>
+    <string name="portal_send_btn">Отправить файлы</string>
+    <string name="portal_upload_success">Получено и сохранено файлов: %1$d!</string>
+    <string name="portal_send_more">Отправить ещё</string>
+    <string name="bridge_standalone_badge">Прямая синхронизация с %1$s — установка %1$s не требуется</string>
+    <string name="bridge_connect_panel_title">Прямое подключение и обмен с %1$s</string>
+    <string name="bridge_probe_hotspot_btn">Автопоиск в подключённой точке доступа</string>
+    <string name="bridge_manual_endpoint_hint">IP или ссылка (напр. 192.168.43.1)</string>
+    <string name="bridge_nearby_devices_title">Найденные устройства рядом</string>
+    <string name="bridge_bt_paired_list">Сопряжённые Bluetooth-устройства: %1$s</string>
+    <string name="bridge_direct_sync_send">Отправить напрямую на %1$s</string>
+    <string name="bridge_link_copied">Ссылка скопирована</string>
+    <string name="bridge_download_all">Скачать все</string>
+    <string name="bridge_open_web_portal">Открыть страницу обмена в браузере</string>
+    <string name="bridge_joining_hotspot">Подключение к точке доступа %1$s…</string>
+    <string name="bridge_hotspot_connected_no_server">Подключено к точке доступа; введите IP собеседника, если файлы не появились</string>
+    <string name="bridge_probing_device">Поиск и синхронизация со вторым устройством…</string>
+    <string name="bridge_upload_success_count">Отправлено файлов: %1$d</string>
+    <string name="bridge_remote_no_files">Сервер файлов по этому адресу не найден; используйте QR или ссылку ниже</string>
+    <string name="bridge_remote_files_found">Найдено файлов для загрузки: %1$d</string>
+    <string name="bridge_remote_endpoint_ready">Подключено к %1$s — готово к отправке</string>
+    <string name="bridge_download_single_done">Файл %1$s скачан и сохранён</string>
 </resources>

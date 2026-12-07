@@ -857,7 +857,8 @@ fun SettingsScreen(
                 showLanguageDialog = false
                 onSelectLanguage(tag)
             },
-            onDismiss = { showLanguageDialog = false }
+            onDismiss = { showLanguageDialog = false },
+            backgroundPhotoPath = backgroundPhotoPath
         )
     }
 
@@ -890,7 +891,8 @@ fun SettingsScreen(
             },
             onClearBackgroundPhoto = onClearBackgroundPhoto,
             onResetConfig = onResetButtonAppearance,
-            onDismiss = { showCustomizeDialog = false }
+            onDismiss = { showCustomizeDialog = false },
+            backgroundPhotoPath = backgroundPhotoPath
         )
     }
 }

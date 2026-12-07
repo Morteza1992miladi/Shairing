@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -103,7 +105,8 @@ fun ButtonCustomizationDialog(
     onPickBackgroundPhoto: () -> Unit,
     onClearBackgroundPhoto: () -> Unit,
     onResetConfig: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    backgroundPhotoPath: String? = null
 ) {
     val normalized = config.normalized()
 
@@ -114,16 +117,16 @@ fun ButtonCustomizationDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
+        ProvideOverlayLocalization {
+            BackHandler(onBack = onDismiss)
+            ThemedFullScreenBackdrop(backgroundPhotoPath = backgroundPhotoPath) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .navigationBarsPadding()
+                ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -449,6 +452,7 @@ fun ButtonCustomizationDialog(
             }
         }
     }
+}
 }
 
 @Composable

@@ -83,6 +83,9 @@ object AppLanguageHelper {
         SupportedLanguage("he", "עברית", "Hebrew", isRtl = true)
     )
 
+    private const val LANG_PREFS = "shetab_lang_cache"
+    private const val KEY_LANG = "lang_tag"
+
     @Volatile
     var currentLanguageTag: String = "fa"
         private set
@@ -93,6 +96,28 @@ object AppLanguageHelper {
             val locale = resolveLocale(currentLanguageTag)
             Locale.setDefault(locale)
         }
+    }
+
+    fun syncCachedLanguageTag(context: Context, tag: String) {
+        val clean = tag.ifBlank { "fa" }
+        updateActiveLanguageTag(clean)
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(LANG_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LANG, clean)
+                .apply()
+        }
+    }
+
+    fun readCachedLanguageTag(context: Context): String {
+        val cached = runCatching {
+            context.getSharedPreferences(LANG_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_LANG, null)
+        }.getOrNull()
+        val resolved = cached?.takeIf { it.isNotBlank() } ?: currentLanguageTag
+        updateActiveLanguageTag(resolved)
+        return resolved
     }
 
     fun resolveLocale(tag: String): Locale {

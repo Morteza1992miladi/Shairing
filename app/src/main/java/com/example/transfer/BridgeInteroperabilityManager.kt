@@ -230,4 +230,101 @@ object BridgeInteroperabilityManager {
             }.getOrNull()
         }
     }
+
+    private var activeWifiCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
+    fun connectToHotspotWifi(
+        context: Context,
+        ssid: String,
+        password: String,
+        onResult: (connected: Boolean, boundGatewayIp: String?) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            if (password.isNotBlank()) copyToClipboard(context, "Wi-Fi", password)
+            openWifiPanel(context)
+            onResult(false, null)
+            return
+        }
+
+        val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        if (cm == null) {
+            onResult(false, null)
+            return
+        }
+        releaseWifiNetworkRequest(context)
+
+        val specBuilder = android.net.wifi.WifiNetworkSpecifier.Builder().setSsid(ssid)
+        if (password.isNotBlank()) {
+            specBuilder.setWpa2Passphrase(password)
+        }
+        val request = android.net.NetworkRequest.Builder()
+            .addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .setNetworkSpecifier(specBuilder.build())
+            .build()
+
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                runCatching { cm.bindProcessToNetwork(network) }
+                val gw = discoverGatewayCandidates(context).firstOrNull()
+                onResult(true, gw)
+            }
+
+            override fun onUnavailable() {
+                onResult(false, null)
+            }
+        }
+        activeWifiCallback = callback
+        runCatching {
+            cm.requestNetwork(request, callback, 20_000)
+        }.onFailure {
+            activeWifiCallback = null
+            onResult(false, null)
+        }
+    }
+
+    fun releaseWifiNetworkRequest(context: Context) {
+        val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            ?: return
+        activeWifiCallback?.let { cb ->
+            runCatching { cm.unregisterNetworkCallback(cb) }
+            activeWifiCallback = null
+        }
+        runCatching { cm.bindProcessToNetwork(null) }
+    }
+
+    @Suppress("DEPRECATION")
+    fun discoverGatewayCandidates(context: Context): List<String> {
+        val list = mutableListOf<String>()
+        val wifiMgr = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val dhcpGw = wifiMgr?.dhcpInfo?.gateway ?: 0
+        if (dhcpGw != 0) {
+            val gwIp = String.format(
+                java.util.Locale.US,
+                "%d.%d.%d.%d",
+                dhcpGw and 0xff,
+                (dhcpGw shr 8) and 0xff,
+                (dhcpGw shr 16) and 0xff,
+                (dhcpGw shr 24) and 0xff
+            )
+            if (gwIp != "0.0.0.0") list.add(gwIp)
+        }
+        // Standard Android Hotspot & Wi-Fi Direct Group Owner gateway IPs for SHAREit/ShareMe
+        list.addAll(listOf("192.168.43.1", "192.168.49.1"))
+        return list.distinct()
+    }
+
+    fun inspectBondedBluetoothNames(context: Context): List<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return emptyList()
+        }
+        val btMgr = context.applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        return runCatching {
+            btMgr?.adapter?.bondedDevices?.mapNotNull { dev ->
+                dev.name?.takeIf { it.isNotBlank() }
+            }?.distinct().orEmpty()
+        }.getOrDefault(emptyList())
+    }
 }

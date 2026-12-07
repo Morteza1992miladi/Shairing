@@ -274,7 +274,10 @@ sealed interface ExternalQrParseResult {
     data class WifiCredentials(
         val ssid: String,
         val password: String = "",
-        val security: String = "WPA"
+        val security: String = "WPA",
+        val url: String? = null,
+        val hostIp: String? = null,
+        val port: Int? = null
     ) : ExternalQrParseResult
     data class WebUrl(val url: String) : ExternalQrParseResult
     data object Unsupported : ExternalQrParseResult

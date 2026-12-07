@@ -254,4 +254,30 @@
     <string name="customize_move_up">لأعلى</string>
     <string name="customize_move_down">لأسفل</string>
     <string name="customize_reset_btn">استعادة الافتراضي</string>
+
+    <string name="send_sheet_videos_desc">استعراض مقاطع الفيديو والأفلام من المعرض</string>
+    <string name="portal_download_btn">تنزيل</string>
+    <string name="portal_send_header">مشاركة مباشرة (%1$s)</string>
+    <string name="portal_receive_header">إرسال الملفات إلى (%1$s)</string>
+    <string name="portal_send_btn">إرسال الملفات</string>
+    <string name="portal_upload_success">تم استلام وحفظ %1$d ملفات بنجاح!</string>
+    <string name="portal_send_more">إرسال المزيد من الملفات</string>
+    <string name="bridge_standalone_badge">مزامنة مباشرة مع %1$s — يعمل بدون الحاجة لتثبيت تطبيق %1$s</string>
+    <string name="bridge_connect_panel_title">الاتصال والمزامنة المباشرة مع %1$s</string>
+    <string name="bridge_probe_hotspot_btn">اكتشاف نقطة الاتصال تلقائياً</string>
+    <string name="bridge_manual_endpoint_hint">عنوان IP أو الرابط (مثل 192.168.43.1)</string>
+    <string name="bridge_nearby_devices_title">الأجهزة القريبة المكتشفة</string>
+    <string name="bridge_bt_paired_list">أجهزة البلوتوث المقترنة: %1$s</string>
+    <string name="bridge_direct_sync_send">إرسال مباشر إلى جهاز %1$s المتصل</string>
+    <string name="bridge_link_copied">تم نسخ رابط النقل</string>
+    <string name="bridge_download_all">تنزيل الكل</string>
+    <string name="bridge_open_web_portal">فتح صفحة النقل في المتصفح</string>
+    <string name="bridge_joining_hotspot">جارٍ الاتصال بشبكة %1$s…</string>
+    <string name="bridge_hotspot_connected_no_server">تم الاتصال بنقطة الاتصال؛ أدخل عنوان IP للجهاز المقابل إذا لم تظهر الملفات تلقائياً</string>
+    <string name="bridge_probing_device">جارٍ البحث والمزامنة مع الجهاز المقابل…</string>
+    <string name="bridge_upload_success_count">تم إرسال %1$d ملفات إلى الجهاز المقابل</string>
+    <string name="bridge_remote_no_files">لم يتم العثور على ملفات في هذا العنوان؛ استخدم رمز QR أو الرابط أدناه</string>
+    <string name="bridge_remote_files_found">تم العثور على %1$d ملفات جاهزة للتنزيل</string>
+    <string name="bridge_remote_endpoint_ready">متصل بـ %1$s — جاهز لإرسال الملفات</string>
+    <string name="bridge_download_single_done">تم تنزيل وحفظ %1$s</string>
 </resources>

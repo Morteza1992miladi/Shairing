@@ -114,7 +114,7 @@ class AppPreferencesRepository(private val context: Context) {
 
     suspend fun setLanguageTag(tag: String) {
         val clean = tag.trim().ifEmpty { DEFAULT_LANGUAGE_TAG }
-        AppLanguageHelper.updateActiveLanguageTag(clean)
+        AppLanguageHelper.syncCachedLanguageTag(context, clean)
         context.dataStore.edit { prefs ->
             prefs[Keys.LANGUAGE_TAG] = clean
         }

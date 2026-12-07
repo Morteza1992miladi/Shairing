@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,6 +8,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,11 +68,13 @@ import com.example.model.BridgeSessionRequest
 import com.example.ui.MainViewModel
 import com.example.ui.components.BridgeTransferDialog
 import com.example.ui.components.NfcTransferDialog
+import com.example.ui.components.syncActivityWindowLocalization
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.RadarScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.ShetabFileTheme
+import com.example.ui.theme.ThemePreference
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
@@ -88,6 +94,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
+    override fun attachBaseContext(newBase: Context) {
+        val cachedTag = AppLanguageHelper.readCachedLanguageTag(newBase)
+        super.attachBaseContext(AppLanguageHelper.createLocalizedContext(newBase, cachedTag))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -100,11 +111,24 @@ class MainActivity : ComponentActivity() {
             val languageTag by viewModel.languageTag.collectAsStateWithLifecycle()
             val baseContext = LocalContext.current
             val localizedContext = remember(baseContext, languageTag) {
-                AppLanguageHelper.updateActiveLanguageTag(languageTag)
+                AppLanguageHelper.syncCachedLanguageTag(baseContext, languageTag)
                 AppLanguageHelper.createLocalizedContext(baseContext, languageTag)
             }
             val layoutDirection = remember(languageTag) {
                 AppLanguageHelper.layoutDirectionFor(languageTag)
+            }
+            val isDarkTheme = when (themePreference) {
+                ThemePreference.SYSTEM -> isSystemInDarkTheme()
+                ThemePreference.DARK -> true
+                ThemePreference.LIGHT -> false
+            }
+
+            SideEffect {
+                syncActivityWindowLocalization(
+                    activity = this@MainActivity,
+                    isRtl = layoutDirection == LayoutDirection.Rtl,
+                    isDarkTheme = isDarkTheme
+                )
             }
 
             CompositionLocalProvider(
@@ -161,6 +185,12 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val bridgeRadioState by viewModel.bridgeRadioState.collectAsStateWithLifecycle()
     val bridgeHttpPort by viewModel.bridgeHttpPort.collectAsStateWithLifecycle()
     val bridgeReceivedCount by viewModel.bridgeReceivedCount.collectAsStateWithLifecycle()
+    val bridgeDownloadedCount by viewModel.bridgeDownloadedCount.collectAsStateWithLifecycle()
+    val bridgeRemoteUrl by viewModel.bridgeRemoteUrl.collectAsStateWithLifecycle()
+    val bridgeRemoteFiles by viewModel.bridgeRemoteFiles.collectAsStateWithLifecycle()
+    val bridgeSyncStatus by viewModel.bridgeSyncStatus.collectAsStateWithLifecycle()
+    val bridgeIsSyncing by viewModel.bridgeIsSyncing.collectAsStateWithLifecycle()
+    val bridgeBluetoothPeers by viewModel.bridgeBluetoothPeers.collectAsStateWithLifecycle()
     val nfcStatus by viewModel.nfcStatus.collectAsStateWithLifecycle()
     val nfcReceivedText by viewModel.nfcReceivedText.collectAsStateWithLifecycle()
     val nfcFeedbackMessage by viewModel.nfcFeedbackMessage.collectAsStateWithLifecycle()
@@ -423,14 +453,30 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
             radioState = bridgeRadioState,
             localIpAddress = localIpAddress,
             httpPort = bridgeHttpPort,
-            receivedCount = bridgeReceivedCount,
+            receivedCount = bridgeReceivedCount + bridgeDownloadedCount,
             queuedFiles = queuedFiles,
+            discoveredPeers = discoveredPeers,
+            bluetoothPeers = bridgeBluetoothPeers,
+            remoteUrl = bridgeRemoteUrl,
+            remoteFiles = bridgeRemoteFiles,
+            syncStatus = bridgeSyncStatus,
+            isSyncing = bridgeIsSyncing,
+            backgroundPhotoPath = backgroundPhotoPath,
             onStartSession = viewModel::startBridgeSession,
             onStopSession = viewModel::stopBridgeSession,
             onRefreshRadios = viewModel::refreshBridgeRadioState,
+            onRefreshPeers = { viewModel.refreshBridgePeers(req.isSending) },
+            onConnectPeer = viewModel::connectBridgePeer,
+            onConnectManualEndpoint = { endpoint ->
+                viewModel.connectBridgeManualEndpoint(endpoint, req.isSending)
+            },
+            onProbeHotspot = { viewModel.probeHotspotGateway(req.isSending) },
+            onSendViaRemoteHttp = { viewModel.sendQueuedViaBridgeHttp() },
+            onDownloadRemoteFile = viewModel::downloadBridgeRemoteFile,
+            onDownloadAllRemoteFiles = viewModel::downloadAllBridgeRemoteFiles,
             onAddUris = { uris -> viewModel.addPickedUris(uris) },
             onAddSelectedFiles = { files -> viewModel.addSelectedFiles(files) },
-            onScanExternalQr = viewModel::handleBridgeQrScanned,
+            onScanExternalQr = { raw -> viewModel.handleBridgeQrScanned(raw, req.isSending) },
             onDismiss = { activeBridgeSession = null }
         )
     }
@@ -452,7 +498,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
             onWriteError = viewModel::reportNfcWriteError,
             onAddUris = { uris -> viewModel.addPickedUris(uris) },
             onAddSelectedFiles = { files -> viewModel.addSelectedFiles(files) },
-            onDismiss = { activeNfcSending = null }
+            onDismiss = { activeNfcSending = null },
+            backgroundPhotoPath = backgroundPhotoPath
         )
     }
 }

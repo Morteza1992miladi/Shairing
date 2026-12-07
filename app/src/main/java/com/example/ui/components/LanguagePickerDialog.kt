@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -55,7 +57,8 @@ import com.example.ui.theme.EmeraldSurge
 fun LanguagePickerDialog(
     selectedTag: String,
     onSelectLanguage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    backgroundPhotoPath: String? = null
 ) {
     var searchQuery by remember { mutableStateOf("") }
 
@@ -79,16 +82,16 @@ fun LanguagePickerDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
+        ProvideOverlayLocalization {
+            BackHandler(onBack = onDismiss)
+            ThemedFullScreenBackdrop(backgroundPhotoPath = backgroundPhotoPath) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .navigationBarsPadding()
+                ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -171,6 +174,7 @@ fun LanguagePickerDialog(
             }
         }
     }
+}
 }
 
 @Composable

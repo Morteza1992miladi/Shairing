@@ -311,4 +311,31 @@
     <string name="customize_move_up">بالا</string>
     <string name="customize_move_down">پایین</string>
     <string name="customize_reset_btn">بازگشت به پیش‌فرض</string>
+
+    <!-- Extended Send Sheet & Standalone Bridge Sync -->
+    <string name="send_sheet_videos_desc">انتخاب سریع فیلم‌ها و کلیپ‌های ویدیویی گوشی</string>
+    <string name="portal_download_btn">دانلود</string>
+    <string name="portal_send_header">اشتراک‌گذاری سریع (%1$s)</string>
+    <string name="portal_receive_header">ارسال فایل به (%1$s)</string>
+    <string name="portal_send_btn">ارسال فایل‌ها</string>
+    <string name="portal_upload_success">%1$d فایل با موفقیت دریافت و ذخیره شد!</string>
+    <string name="portal_send_more">ارسال فایل‌های بیشتر</string>
+    <string name="bridge_standalone_badge">اتصال مستقیم به %1$s — بدون نیاز به نصب برنامه %1$s روی این گوشی</string>
+    <string name="bridge_connect_panel_title">اتصال و همگام‌سازی مستقیم با %1$s</string>
+    <string name="bridge_probe_hotspot_btn">جستجوی خودکار در هات‌اسپات متصل</string>
+    <string name="bridge_manual_endpoint_hint">آدرس IP یا لینک (مثلاً 192.168.43.1)</string>
+    <string name="bridge_nearby_devices_title">دستگاه‌های نزدیک شناسایی‌شده</string>
+    <string name="bridge_bt_paired_list">دستگاه‌های بلوتوث جفت‌شده: %1$s</string>
+    <string name="bridge_direct_sync_send">ارسال مستقیم به دستگاه %1$s متصل</string>
+    <string name="bridge_link_copied">لینک اتصال کپی شد</string>
+    <string name="bridge_download_all">دانلود همه</string>
+    <string name="bridge_open_web_portal">باز کردن صفحه انتقال در مرورگر</string>
+    <string name="bridge_joining_hotspot">در حال اتصال به هات‌اسپات %1$s…</string>
+    <string name="bridge_hotspot_connected_no_server">به هات‌اسپات متصل شد؛ اگر فایل‌ها خودکار ظاهر نشدند، آدرس دستگاه مقابل را وارد کنید</string>
+    <string name="bridge_probing_device">در حال برقراری ارتباط و بررسی فایل‌ها…</string>
+    <string name="bridge_upload_success_count">%1$d فایل با موفقیت برای دستگاه مقابل ارسال شد</string>
+    <string name="bridge_remote_no_files">سرور فایلی در این آدرس یافت نشد؛ می‌توانید با QR یا لینک زیر انتقال را انجام دهید</string>
+    <string name="bridge_remote_files_found">%1$d فایل آماده دریافت شناسایی شد</string>
+    <string name="bridge_remote_endpoint_ready">متصل به %1$s — آماده ارسال فایل</string>
+    <string name="bridge_download_single_done">فایل «%1$s» دریافت و ذخیره شد</string>
 </resources>

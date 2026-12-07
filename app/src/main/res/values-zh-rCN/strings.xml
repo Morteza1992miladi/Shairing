@@ -254,4 +254,30 @@
     <string name="customize_move_up">上移</string>
     <string name="customize_move_down">下移</string>
     <string name="customize_reset_btn">恢复默认设置</string>
+
+    <string name="send_sheet_videos_desc">快速选择手机中的电影和视频片段</string>
+    <string name="portal_download_btn">下载</string>
+    <string name="portal_send_header">极速直传 (%1$s)</string>
+    <string name="portal_receive_header">发送文件到 (%1$s)</string>
+    <string name="portal_send_btn">发送文件</string>
+    <string name="portal_upload_success">已成功接收并保存 %1$d 个文件！</string>
+    <string name="portal_send_more">继续发送更多文件</string>
+    <string name="bridge_standalone_badge">直接与 %1$s 同步 — 无需在此手机上安装 %1$s</string>
+    <string name="bridge_connect_panel_title">直接连接并与 %1$s 同步</string>
+    <string name="bridge_probe_hotspot_btn">自动检测已连接的热点</string>
+    <string name="bridge_manual_endpoint_hint">IP 地址或链接（例如 192.168.43.1）</string>
+    <string name="bridge_nearby_devices_title">发现的附近设备</string>
+    <string name="bridge_bt_paired_list">已配对蓝牙设备：%1$s</string>
+    <string name="bridge_direct_sync_send">直接发送到已连接的 %1$s</string>
+    <string name="bridge_link_copied">传输链接已复制</string>
+    <string name="bridge_download_all">全部下载</string>
+    <string name="bridge_open_web_portal">在浏览器中打开传输页面</string>
+    <string name="bridge_joining_hotspot">正在连接到热点 %1$s…</string>
+    <string name="bridge_hotspot_connected_no_server">已连接热点；若未自动显示文件，请输入对方 IP 或扫描网页二维码</string>
+    <string name="bridge_probing_device">正在搜索并与对方设备同步…</string>
+    <string name="bridge_upload_success_count">已成功上传 %1$d 个文件到对方设备</string>
+    <string name="bridge_remote_no_files">此地址未检测到文件服务；请使用下方二维码或链接</string>
+    <string name="bridge_remote_files_found">发现 %1$d 个可下载文件</string>
+    <string name="bridge_remote_endpoint_ready">已连接 %1$s — 准备发送文件</string>
+    <string name="bridge_download_single_done">已下载并保存 %1$s</string>
 </resources>

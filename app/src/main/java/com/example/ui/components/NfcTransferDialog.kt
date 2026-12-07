@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,9 +16,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,7 +108,8 @@ fun NfcTransferDialog(
     onWriteError: () -> Unit,
     onAddUris: (List<Uri>) -> Unit,
     onAddSelectedFiles: (List<SelectedFileItem>) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    backgroundPhotoPath: String? = null
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -172,16 +176,16 @@ fun NfcTransferDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
+        ProvideOverlayLocalization {
+            BackHandler(onBack = onDismiss)
+            ThemedFullScreenBackdrop(backgroundPhotoPath = backgroundPhotoPath) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .navigationBarsPadding()
+                ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -436,6 +440,7 @@ fun NfcTransferDialog(
                     Spacer(Modifier.height(16.dp))
                 }
             }
+            }
         }
     }
 
@@ -448,7 +453,8 @@ fun NfcTransferDialog(
             onOpenApkFileManager = {
                 documentPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
             },
-            onDismiss = { showAppsDialog = false }
+            onDismiss = { showAppsDialog = false },
+            backgroundPhotoPath = backgroundPhotoPath
         )
     }
 }

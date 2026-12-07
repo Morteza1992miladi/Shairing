@@ -2,6 +2,8 @@ package com.example.transfer
 
 import android.content.Context
 import android.net.Uri
+import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.data.FileStorageHelper
 import com.example.data.StorageFolderConfig
 import com.example.model.SelectedFileItem
@@ -138,6 +140,11 @@ class LocalHttpBridgeServer(
                         writeHttpResponse(client, 200, "text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8))
                     }
 
+                    method == "GET" && path == "/api/files" -> {
+                        val json = buildFilesJson()
+                        writeHttpResponse(client, 200, "application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8))
+                    }
+
                     method == "GET" && path.startsWith("/download/") -> {
                         val idx = path.removePrefix("/download/").toIntOrNull()
                         val item = idx?.let { sharedFiles.getOrNull(it) }
@@ -154,7 +161,11 @@ class LocalHttpBridgeServer(
                         val count = handleUploadRequest(input, contentType, contentLength, query)
                         if (count > 0) {
                             _receivedCount.value += count
-                            val okHtml = "<html><meta charset='utf-8'><body style='font-family:sans-serif;text-align:center;padding:40px;background:#0a1330;color:#fff'><h2>✅ $count file(s) received into SimpleShare!</h2><a href='/' style='color:#00e5ff'>Send more</a></body></html>"
+                            val lctx = AppLanguageHelper.createLocalizedContext(context)
+                            val dir = if (AppLanguageHelper.isRtl(AppLanguageHelper.currentLanguageTag)) "rtl" else "ltr"
+                            val okMsg = escapeHtml(lctx.getString(R.string.portal_upload_success, count))
+                            val moreLabel = escapeHtml(lctx.getString(R.string.portal_send_more))
+                            val okHtml = "<!doctype html><html dir='$dir'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;text-align:center;padding:40px;background:#0a1330;color:#fff'><h2>✅ $okMsg</h2><a href='/' style='display:inline-block;margin-top:16px;padding:12px 24px;border-radius:12px;background:#00e5ff;color:#002029;text-decoration:none;font-weight:bold'>$moreLabel</a></body></html>"
                             writeHttpResponse(client, 200, "text/html; charset=utf-8", okHtml.toByteArray(Charsets.UTF_8))
                         } else {
                             writeHttpResponse(client, 400, "text/plain; charset=utf-8", "No files uploaded".toByteArray())
@@ -440,33 +451,49 @@ class LocalHttpBridgeServer(
         out.flush()
     }
 
-    private fun buildDownloadPortalHtml(): String {
+    internal fun buildFilesJson(): String {
+        val entries = sharedFiles.mapIndexed { idx, file ->
+            val safeName = file.name.replace("\\", "\\\\").replace("\"", "\\\"")
+            """{"index":$idx,"name":"$safeName","size":${file.sizeBytes}}"""
+        }
+        return "[${entries.joinToString(",")}]"
+    }
+
+    internal fun buildDownloadPortalHtml(): String {
+        val lctx = AppLanguageHelper.createLocalizedContext(context)
+        val dir = if (AppLanguageHelper.isRtl(AppLanguageHelper.currentLanguageTag)) "rtl" else "ltr"
+        val downloadLabel = escapeHtml(lctx.getString(R.string.portal_download_btn))
+        val headerText = escapeHtml(lctx.getString(R.string.portal_send_header, peerLabel))
         val rows = sharedFiles.mapIndexed { idx, file ->
             val size = FileStorageHelper.formatBytes(file.sizeBytes)
-            "<div class='card'><div><b>${escapeHtml(file.name)}</b><br><small>$size</small></div><a class='btn' href='/download/$idx'>Download</a></div>"
+            "<div class='card'><div><b>${escapeHtml(file.name)}</b><br><small>$size</small></div><a class='btn' href='/download/$idx'>$downloadLabel</a></div>"
         }.joinToString("")
         return """
-            <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>SimpleShare • $peerLabel</title>
+            <!doctype html><html dir="$dir"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>$headerText</title>
             <style>body{font-family:sans-serif;background:#0a1330;color:#fff;margin:0;padding:20px}
-            .card{background:#121e44;border-radius:12px;padding:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+            .card{background:#121e44;border-radius:14px;padding:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
             .btn{background:#00e5ff;color:#002029;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:bold;white-space:nowrap}</style>
-            </head><body><h2>SimpleShare → ${escapeHtml(peerLabel)}</h2>$rows</body></html>
+            </head><body><h2>$headerText</h2>$rows</body></html>
         """.trimIndent()
     }
 
-    private fun buildUploadPortalHtml(): String {
+    internal fun buildUploadPortalHtml(): String {
+        val lctx = AppLanguageHelper.createLocalizedContext(context)
+        val dir = if (AppLanguageHelper.isRtl(AppLanguageHelper.currentLanguageTag)) "rtl" else "ltr"
+        val headerText = escapeHtml(lctx.getString(R.string.portal_receive_header, peerLabel))
+        val sendBtnText = escapeHtml(lctx.getString(R.string.portal_send_btn))
         return """
-            <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>SimpleShare • Receive</title>
+            <!doctype html><html dir="$dir"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>$headerText</title>
             <style>body{font-family:sans-serif;background:#0a1330;color:#fff;margin:0;padding:20px;text-align:center}
             form{background:#121e44;border-radius:16px;padding:24px;max-width:440px;margin:20px auto}
             input[type=file]{margin:16px 0;color:#fff;width:100%}
             button{background:#00d67d;color:#002110;border:none;padding:14px 24px;border-radius:12px;font-weight:bold;font-size:16px;width:100%}</style>
-            </head><body><h2>Send to SimpleShare (${escapeHtml(peerLabel)})</h2>
+            </head><body><h2>$headerText</h2>
             <form method="POST" action="/upload" enctype="multipart/form-data">
             <input type="file" name="files" multiple required><br>
-            <button type="submit">Send Files</button></form></body></html>
+            <button type="submit">$sendBtnText</button></form></body></html>
         """.trimIndent()
     }
 

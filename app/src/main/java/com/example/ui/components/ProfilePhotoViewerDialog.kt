@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -149,7 +150,9 @@ fun ProfilePhotoViewerDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
+        ProvideOverlayLocalization {
+            BackHandler(onBack = onDismiss)
+            Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp,
@@ -295,6 +298,7 @@ fun ProfilePhotoViewerDialog(
                     }
                 }
             }
+        }
         }
     }
 }

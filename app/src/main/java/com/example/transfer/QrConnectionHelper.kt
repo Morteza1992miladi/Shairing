@@ -76,30 +76,85 @@ object QrConnectionHelper {
         }
 
         if (trimmed.startsWith("http://", ignoreCase = true) ||
-            trimmed.startsWith("https://", ignoreCase = true)
+            trimmed.startsWith("https://", ignoreCase = true) ||
+            trimmed.startsWith("ftp://", ignoreCase = true)
         ) {
             return com.example.model.ExternalQrParseResult.WebUrl(trimmed)
         }
 
+        if (trimmed.startsWith("shareit://", ignoreCase = true) ||
+            trimmed.startsWith("midrop://", ignoreCase = true) ||
+            trimmed.startsWith("shareme://", ignoreCase = true)
+        ) {
+            val query = trimmed.substringAfter('?', "")
+            val params = parseQueryParams(query)
+            val urlParam = params["url"] ?: params["weburl"]
+            val ssid = params["ssid"] ?: params["wifiname"] ?: params["s"]
+            val pwd = params["pwd"] ?: params["password"] ?: params["pass"] ?: params["p"] ?: ""
+            val ip = params["ip"] ?: params["host"]
+            val port = params["port"]?.toIntOrNull()
+            val derivedUrl = urlParam ?: ip?.takeIf { it.isNotBlank() }?.let { "http://$it:${port ?: 2999}" }
+            if (!ssid.isNullOrBlank()) {
+                return com.example.model.ExternalQrParseResult.WifiCredentials(
+                    ssid = ssid,
+                    password = pwd,
+                    url = derivedUrl,
+                    hostIp = ip,
+                    port = port
+                )
+            }
+            if (!derivedUrl.isNullOrBlank()) {
+                return com.example.model.ExternalQrParseResult.WebUrl(derivedUrl)
+            }
+        }
+
         if (trimmed.startsWith("{")) {
-            val ssidMatch = Regex("\"(?:ssid|wifiName|networkName)\"\\s*:\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+            val ssidMatch = Regex("\"(?:ssid|wifiName|networkName|apName)\"\\s*:\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
                 .find(trimmed)
-            val pwdMatch = Regex("\"(?:pwd|pass|password|passphrase)\"\\s*:\\s*\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+            val pwdMatch = Regex("\"(?:pwd|pass|password|passphrase|apPwd)\"\\s*:\\s*\"([^\"]*)\"", RegexOption.IGNORE_CASE)
                 .find(trimmed)
+            val urlMatch = Regex("\"(?:url|webUrl)\"\\s*:\\s*\"((?:https?|ftp)://[^\"]+)\"", RegexOption.IGNORE_CASE)
+                .find(trimmed)
+            val ipMatch = Regex("\"(?:ip|host|ipAddress)\"\\s*:\\s*\"(\\d{1,3}(?:\\.\\d{1,3}){3})\"", RegexOption.IGNORE_CASE)
+                .find(trimmed)
+            val portMatch = Regex("\"(?:port|httpPort)\"\\s*:\\s*(\\d{2,5})", RegexOption.IGNORE_CASE)
+                .find(trimmed)
+            val derivedUrl = urlMatch?.groupValues?.get(1)
+                ?: ipMatch?.groupValues?.get(1)?.let { ip ->
+                    val port = portMatch?.groupValues?.get(1)?.toIntOrNull() ?: 2999
+                    "http://$ip:$port"
+                }
+
             if (ssidMatch != null) {
                 return com.example.model.ExternalQrParseResult.WifiCredentials(
                     ssid = ssidMatch.groupValues[1],
-                    password = pwdMatch?.groupValues?.get(1).orEmpty()
+                    password = pwdMatch?.groupValues?.get(1).orEmpty(),
+                    url = derivedUrl,
+                    hostIp = ipMatch?.groupValues?.get(1),
+                    port = portMatch?.groupValues?.get(1)?.toIntOrNull()
                 )
             }
-            val urlMatch = Regex("\"(?:url|webUrl)\"\\s*:\\s*\"(https?://[^\"]+)\"", RegexOption.IGNORE_CASE)
-                .find(trimmed)
-            if (urlMatch != null) {
-                return com.example.model.ExternalQrParseResult.WebUrl(urlMatch.groupValues[1])
+            if (derivedUrl != null) {
+                return com.example.model.ExternalQrParseResult.WebUrl(derivedUrl)
             }
         }
 
         return com.example.model.ExternalQrParseResult.Unsupported
+    }
+
+    private fun parseQueryParams(query: String): Map<String, String> {
+        if (query.isBlank()) return emptyMap()
+        return query.split('&').mapNotNull { pair ->
+            val eq = pair.indexOf('=')
+            if (eq <= 0) null
+            else {
+                val k = pair.substring(0, eq).trim().lowercase()
+                val v = runCatching {
+                    java.net.URLDecoder.decode(pair.substring(eq + 1), "UTF-8")
+                }.getOrDefault(pair.substring(eq + 1))
+                k to v
+            }
+        }.toMap()
     }
 
     fun generateQrBitmap(content: String, sizePx: Int = 560): Bitmap? {

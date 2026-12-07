@@ -551,6 +551,11 @@ fun HomeScreen(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                 )
             },
+            onPickVideos = {
+                mediaPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                )
+            },
             onPickFileManager = {
                 documentPickerLauncher.launch(arrayOf("*/*"))
             },
@@ -574,7 +579,8 @@ fun HomeScreen(
             onOpenApkFileManager = {
                 documentPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
             },
-            onDismiss = { showAppsDialog = false }
+            onDismiss = { showAppsDialog = false },
+            backgroundPhotoPath = backgroundPhotoPath
         )
     }
 
@@ -607,7 +613,8 @@ fun HomeScreen(
             },
             onClearBackgroundPhoto = onClearBackgroundPhoto,
             onResetConfig = onResetButtonAppearance,
-            onDismiss = { showCustomizeDialog = false }
+            onDismiss = { showCustomizeDialog = false },
+            backgroundPhotoPath = backgroundPhotoPath
         )
     }
 }

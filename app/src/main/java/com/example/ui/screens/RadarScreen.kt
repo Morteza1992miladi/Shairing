@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,6 +112,7 @@ import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
 import com.example.ui.components.ProfileAvatarBadge
 import com.example.ui.components.ProfilePhotoViewerDialog
+import com.example.ui.components.ProvideOverlayLocalization
 import com.example.ui.components.QrScannerDialog
 import com.example.ui.components.SendSourceBottomSheet
 import com.example.ui.theme.CoralAlert
@@ -573,6 +575,10 @@ fun RadarScreen(
             onContinueQueue = if (!sheetAutoSend && queuedFiles.isNotEmpty()) onSendQueuedNow else null,
             onPickGallery = {
                 val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                if (sheetAutoSend) addAndSendMediaLauncher.launch(req) else mediaPickerLauncher.launch(req)
+            },
+            onPickVideos = {
+                val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
                 if (sheetAutoSend) addAndSendMediaLauncher.launch(req) else mediaPickerLauncher.launch(req)
             },
             onPickFileManager = {
@@ -1789,37 +1795,48 @@ private fun ManualIpConnectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_ip_title)) },
+        title = {
+            ProvideOverlayLocalization {
+                BackHandler(onBack = onDismiss)
+                Text(stringResource(R.string.dialog_ip_title))
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.dialog_ip_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = ipText,
-                    onValueChange = { ipText = it },
-                    placeholder = { Text(stringResource(R.string.dialog_ip_hint)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("manual_ip_input")
-                )
+            ProvideOverlayLocalization {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.dialog_ip_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = ipText,
+                        onValueChange = { ipText = it },
+                        placeholder = { Text(stringResource(R.string.dialog_ip_hint)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("manual_ip_input")
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onConnect(ipText) },
-                enabled = ipText.isNotBlank(),
-                modifier = Modifier.testTag("manual_ip_confirm_button")
-            ) {
-                Text(stringResource(R.string.dialog_ip_connect))
+            ProvideOverlayLocalization {
+                Button(
+                    onClick = { onConnect(ipText) },
+                    enabled = ipText.isNotBlank(),
+                    modifier = Modifier.testTag("manual_ip_confirm_button")
+                ) {
+                    Text(stringResource(R.string.dialog_ip_connect))
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dialog_cancel))
+            ProvideOverlayLocalization {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
             }
         }
     )

@@ -24,12 +24,14 @@ import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferHistoryRecord
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
+import com.example.transfer.BridgeHttpClient
 import com.example.transfer.BridgeInteroperabilityManager
 import com.example.transfer.BridgeRadioState
 import com.example.transfer.LocalHttpBridgeServer
 import com.example.transfer.NfcHardwareStatus
 import com.example.transfer.NfcTransferManager
 import com.example.transfer.QrConnectionHelper
+import com.example.transfer.RemoteBridgeFileEntry
 import com.example.transfer.SimpleShareNfcHceService
 import com.example.transfer.TransferCoordinator
 import com.example.transfer.TransferProtocol
@@ -108,6 +110,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _bridgeRadioState = MutableStateFlow(BridgeRadioState())
     val bridgeRadioState: StateFlow<BridgeRadioState> = _bridgeRadioState.asStateFlow()
 
+    private val _bridgeRemoteUrl = MutableStateFlow<String?>(null)
+    val bridgeRemoteUrl: StateFlow<String?> = _bridgeRemoteUrl.asStateFlow()
+
+    private val _bridgeRemoteFiles = MutableStateFlow<List<RemoteBridgeFileEntry>>(emptyList())
+    val bridgeRemoteFiles: StateFlow<List<RemoteBridgeFileEntry>> = _bridgeRemoteFiles.asStateFlow()
+
+    private val _bridgeSyncStatus = MutableStateFlow<String?>(null)
+    val bridgeSyncStatus: StateFlow<String?> = _bridgeSyncStatus.asStateFlow()
+
+    private val _bridgeIsSyncing = MutableStateFlow(false)
+    val bridgeIsSyncing: StateFlow<Boolean> = _bridgeIsSyncing.asStateFlow()
+
+    private val _bridgeBluetoothPeers = MutableStateFlow<List<String>>(emptyList())
+    val bridgeBluetoothPeers: StateFlow<List<String>> = _bridgeBluetoothPeers.asStateFlow()
+
+    private val _bridgeDownloadedCount = MutableStateFlow(0)
+    val bridgeDownloadedCount: StateFlow<Int> = _bridgeDownloadedCount.asStateFlow()
+
+    @Volatile
+    private var activeBridgePeerLabel: String = "SHAREit / ShareMe"
+
     private val _nfcStatus = MutableStateFlow(NfcTransferManager.inspectStatus(appContext))
     val nfcStatus: StateFlow<NfcHardwareStatus> = _nfcStatus.asStateFlow()
 
@@ -124,6 +147,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val hasWifiPermission: StateFlow<Boolean> = _hasWifiPermission.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            prefsRepo.languageTag.collect { tag ->
+                AppLanguageHelper.syncCachedLanguageTag(appContext, tag)
+            }
+        }
         viewModelScope.launch {
             queuedFiles.collect { files ->
                 httpBridgeServer.updateSharedFiles(files)
@@ -192,13 +220,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- SHAREit / ShareMe Isolated Bridge Functions ---
+    // --- SHAREit / ShareMe Isolated Standalone Bridge Functions ---
 
     fun refreshBridgeRadioState() {
         _bridgeRadioState.value = BridgeInteroperabilityManager.inspectRadioState(appContext)
+        _bridgeBluetoothPeers.value = BridgeInteroperabilityManager.inspectBondedBluetoothNames(appContext)
     }
 
     fun startBridgeSession(sendingMode: Boolean, peerLabel: String) {
+        activeBridgePeerLabel = peerLabel
+        _bridgeRemoteUrl.value = null
+        _bridgeRemoteFiles.value = emptyList()
+        _bridgeSyncStatus.value = null
+        _bridgeIsSyncing.value = false
+        _bridgeDownloadedCount.value = 0
+
         refreshBridgeRadioState()
         coordinator.lanNsdManager.refreshLocalIp()
         httpBridgeServer.start(
@@ -206,19 +242,260 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             files = queuedFiles.value,
             label = peerLabel
         )
+        if (coordinator.hasWifiPermission()) {
+            coordinator.wifiDirectManager.startDiscovery()
+            if (!sendingMode) {
+                coordinator.wifiDirectManager.createReceiverGroup()
+            }
+        }
+        coordinator.lanNsdManager.startDiscovery()
+    }
+
+    fun refreshBridgePeers(sendingMode: Boolean) {
+        refreshBridgeRadioState()
+        coordinator.lanNsdManager.refreshLocalIp()
+        if (coordinator.hasWifiPermission()) {
+            coordinator.wifiDirectManager.startDiscovery()
+        }
+        coordinator.lanNsdManager.startDiscovery()
+        probeHotspotGateway(sendingMode = sendingMode)
     }
 
     fun stopBridgeSession() {
         httpBridgeServer.stop()
+        BridgeInteroperabilityManager.releaseWifiNetworkRequest(appContext)
+        if (coordinator.phase.value == ConnectionPhase.IDLE) {
+            coordinator.wifiDirectManager.stopDiscovery()
+            coordinator.lanNsdManager.stopDiscovery()
+        }
     }
 
-    fun handleBridgeQrScanned(rawText: String): ExternalQrParseResult {
+    fun connectBridgePeer(peer: DiscoveredPeer) {
+        coordinator.connectToPeer(peer)
+        _shareRadarSignal.value += 1
+    }
+
+    fun handleBridgeQrScanned(rawText: String, sendingMode: Boolean): ExternalQrParseResult {
         val parsed = QrConnectionHelper.decodeExternalQr(rawText)
-        if (parsed is ExternalQrParseResult.SimpleSharePair) {
-            coordinator.connectByQrCode(QrConnectionHelper.encodePayload(parsed.payload))
-            _shareRadarSignal.value += 1
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        when (parsed) {
+            is ExternalQrParseResult.SimpleSharePair -> {
+                coordinator.connectByQrCode(QrConnectionHelper.encodePayload(parsed.payload))
+                _shareRadarSignal.value += 1
+            }
+            is ExternalQrParseResult.WebUrl -> {
+                _bridgeRemoteUrl.value = parsed.url
+                if (sendingMode && queuedFiles.value.isNotEmpty()) {
+                    sendQueuedViaBridgeHttp(parsed.url)
+                } else {
+                    probeRemoteBridgeUrl(parsed.url)
+                }
+            }
+            is ExternalQrParseResult.WifiCredentials -> {
+                if (parsed.password.isNotBlank()) {
+                    BridgeInteroperabilityManager.copyToClipboard(appContext, "Wi-Fi", parsed.password)
+                }
+                _bridgeSyncStatus.value = lctx.getString(R.string.bridge_joining_hotspot, parsed.ssid)
+                _bridgeIsSyncing.value = true
+                BridgeInteroperabilityManager.connectToHotspotWifi(
+                    context = appContext,
+                    ssid = parsed.ssid,
+                    password = parsed.password
+                ) { connected, gatewayIp ->
+                    viewModelScope.launch {
+                        if (!connected) {
+                            _bridgeIsSyncing.value = false
+                            _bridgeSyncStatus.value = lctx.getString(
+                                R.string.bridge_wifi_password_copied,
+                                parsed.password.ifBlank { parsed.ssid }
+                            )
+                            return@launch
+                        }
+                        val directUrl = parsed.url ?: parsed.hostIp?.let { ip ->
+                            val port = parsed.port ?: LocalHttpBridgeServer.DEFAULT_PORT
+                            "http://$ip:$port"
+                        } ?: gatewayIp?.let { BridgeHttpClient.probeBridgeEndpoint(it) }
+                        ?: BridgeInteroperabilityManager.discoverGatewayCandidates(appContext)
+                            .firstNotNullOfOrNull { BridgeHttpClient.probeBridgeEndpoint(it) }
+
+                        if (directUrl != null) {
+                            _bridgeRemoteUrl.value = directUrl
+                            if (sendingMode && queuedFiles.value.isNotEmpty()) {
+                                sendQueuedViaBridgeHttp(directUrl)
+                            } else {
+                                probeRemoteBridgeUrl(directUrl)
+                            }
+                        } else {
+                            _bridgeIsSyncing.value = false
+                            _bridgeSyncStatus.value = lctx.getString(R.string.bridge_hotspot_connected_no_server)
+                        }
+                    }
+                }
+            }
+            ExternalQrParseResult.Unsupported -> Unit
         }
         return parsed
+    }
+
+    fun connectBridgeManualEndpoint(rawEndpoint: String, sendingMode: Boolean) {
+        val clean = rawEndpoint.trim()
+        if (clean.isEmpty()) return
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        viewModelScope.launch {
+            _bridgeIsSyncing.value = true
+            _bridgeSyncStatus.value = lctx.getString(R.string.bridge_probing_device)
+
+            val hasScheme = clean.startsWith("http://", ignoreCase = true) ||
+                clean.startsWith("https://", ignoreCase = true) ||
+                clean.startsWith("ftp://", ignoreCase = true)
+            val resolvedUrl = when {
+                hasScheme -> clean
+                clean.contains(':') -> BridgeHttpClient.normalizeUrl(clean)
+                else -> BridgeHttpClient.probeBridgeEndpoint(clean) ?: "http://$clean:${LocalHttpBridgeServer.DEFAULT_PORT}"
+            }
+
+            _bridgeRemoteUrl.value = resolvedUrl
+            if (sendingMode && queuedFiles.value.isNotEmpty()) {
+                val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, resolvedUrl, queuedFiles.value)
+                _bridgeIsSyncing.value = false
+                _bridgeSyncStatus.value = if (uploaded > 0) {
+                    lctx.getString(R.string.bridge_upload_success_count, uploaded)
+                } else {
+                    lctx.getString(R.string.bridge_remote_no_files)
+                }
+            } else {
+                val entries = BridgeHttpClient.probeAndListRemoteFiles(resolvedUrl)
+                _bridgeRemoteFiles.value = entries
+                _bridgeIsSyncing.value = false
+                _bridgeSyncStatus.value = if (entries.isNotEmpty()) {
+                    lctx.getString(R.string.bridge_remote_files_found, entries.size)
+                } else {
+                    lctx.getString(R.string.bridge_remote_no_files)
+                }
+            }
+        }
+    }
+
+    fun probeHotspotGateway(sendingMode: Boolean) {
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        viewModelScope.launch {
+            _bridgeIsSyncing.value = true
+            _bridgeSyncStatus.value = lctx.getString(R.string.bridge_probing_device)
+            val candidates = BridgeInteroperabilityManager.discoverGatewayCandidates(appContext)
+            val discoveredUrl = candidates.firstNotNullOfOrNull { host ->
+                BridgeHttpClient.probeBridgeEndpoint(host)
+            }
+            if (discoveredUrl != null) {
+                _bridgeRemoteUrl.value = discoveredUrl
+                if (sendingMode && queuedFiles.value.isNotEmpty()) {
+                    val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, discoveredUrl, queuedFiles.value)
+                    _bridgeIsSyncing.value = false
+                    _bridgeSyncStatus.value = if (uploaded > 0) {
+                        lctx.getString(R.string.bridge_upload_success_count, uploaded)
+                    } else {
+                        lctx.getString(R.string.bridge_remote_endpoint_ready, discoveredUrl)
+                    }
+                } else {
+                    val entries = BridgeHttpClient.probeAndListRemoteFiles(discoveredUrl)
+                    _bridgeRemoteFiles.value = entries
+                    _bridgeIsSyncing.value = false
+                    _bridgeSyncStatus.value = if (entries.isNotEmpty()) {
+                        lctx.getString(R.string.bridge_remote_files_found, entries.size)
+                    } else {
+                        lctx.getString(R.string.bridge_remote_endpoint_ready, discoveredUrl)
+                    }
+                }
+            } else {
+                _bridgeIsSyncing.value = false
+                _bridgeSyncStatus.value = lctx.getString(R.string.bridge_remote_no_files)
+            }
+        }
+    }
+
+    private fun probeRemoteBridgeUrl(url: String) {
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        viewModelScope.launch {
+            _bridgeIsSyncing.value = true
+            _bridgeSyncStatus.value = lctx.getString(R.string.bridge_probing_device)
+            val entries = BridgeHttpClient.probeAndListRemoteFiles(url)
+            _bridgeRemoteFiles.value = entries
+            _bridgeIsSyncing.value = false
+            _bridgeSyncStatus.value = if (entries.isNotEmpty()) {
+                lctx.getString(R.string.bridge_remote_files_found, entries.size)
+            } else {
+                lctx.getString(R.string.bridge_remote_endpoint_ready, url)
+            }
+        }
+    }
+
+    fun sendQueuedViaBridgeHttp(explicitUrl: String? = null) {
+        val targetUrl = explicitUrl ?: _bridgeRemoteUrl.value ?: return
+        val files = queuedFiles.value
+        if (files.isEmpty()) return
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        viewModelScope.launch {
+            _bridgeIsSyncing.value = true
+            _bridgeSyncStatus.value = lctx.getString(R.string.transfer_sending)
+            val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, targetUrl, files)
+            _bridgeIsSyncing.value = false
+            _bridgeSyncStatus.value = if (uploaded > 0) {
+                lctx.getString(R.string.bridge_upload_success_count, uploaded)
+            } else {
+                lctx.getString(R.string.err_send_failed)
+            }
+        }
+    }
+
+    fun downloadBridgeRemoteFile(entry: RemoteBridgeFileEntry) {
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        viewModelScope.launch {
+            _bridgeIsSyncing.value = true
+            val cfg = prefsRepo.storageConfig.first()
+            val record = BridgeHttpClient.downloadRemoteFile(
+                context = appContext,
+                entry = entry,
+                storageConfig = cfg,
+                peerLabel = activeBridgePeerLabel
+            )
+            if (record != null) {
+                prefsRepo.addHistoryRecords(listOf(record))
+                _bridgeDownloadedCount.value += 1
+                _bridgeSyncStatus.value = lctx.getString(R.string.bridge_download_single_done, entry.name)
+            } else {
+                _bridgeSyncStatus.value = lctx.getString(R.string.err_create_received_file)
+            }
+            _bridgeIsSyncing.value = false
+        }
+    }
+
+    fun downloadAllBridgeRemoteFiles() {
+        val entries = _bridgeRemoteFiles.value
+        if (entries.isEmpty()) return
+        val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+        viewModelScope.launch {
+            _bridgeIsSyncing.value = true
+            val cfg = prefsRepo.storageConfig.first()
+            val downloaded = ArrayList<TransferHistoryRecord>()
+            for (entry in entries) {
+                val rec = BridgeHttpClient.downloadRemoteFile(
+                    context = appContext,
+                    entry = entry,
+                    storageConfig = cfg,
+                    peerLabel = activeBridgePeerLabel
+                )
+                if (rec != null) {
+                    downloaded.add(rec)
+                }
+            }
+            if (downloaded.isNotEmpty()) {
+                prefsRepo.addHistoryRecords(downloaded)
+                _bridgeDownloadedCount.value += downloaded.size
+                _bridgeSyncStatus.value = lctx.getString(R.string.bridge_received_count, downloaded.size)
+            } else {
+                _bridgeSyncStatus.value = lctx.getString(R.string.err_create_received_file)
+            }
+            _bridgeIsSyncing.value = false
+        }
     }
 
     // --- NFC Functions ---
