@@ -4,9 +4,11 @@ import android.content.Context
 import com.example.R
 import com.example.data.AppLanguageHelper
 import com.example.data.AppPreferencesRepository
+import com.example.data.FileStorageHelper
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
+import com.example.model.PeerProfileInfo
 import com.example.model.SelectedFileItem
 import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferProgressState
@@ -54,6 +56,9 @@ class TransferCoordinator(
 
     private val _connectedPeerName = MutableStateFlow<String?>(null)
     val connectedPeerName: StateFlow<String?> = _connectedPeerName.asStateFlow()
+
+    private val _connectedPeerProfile = MutableStateFlow<PeerProfileInfo?>(null)
+    val connectedPeerProfile: StateFlow<PeerProfileInfo?> = _connectedPeerProfile.asStateFlow()
 
     private val _progress = MutableStateFlow(TransferProgressState())
     val progress: StateFlow<TransferProgressState> = _progress.asStateFlow()
@@ -525,6 +530,8 @@ class TransferCoordinator(
                 } else {
                     val sessionId = remoteHandshake.sessionId.ifBlank { UUID.randomUUID().toString() }
                     val myName = prefsRepo.deviceNickname.first()
+                    val allowProfileDl = prefsRepo.allowProfileDownload.first()
+                    val avatarBase64 = FileStorageHelper.encodeAvatarThumbnailBase64(prefsRepo.profilePhotoPath.first())
                     TransferProtocol.writeHandshake(
                         out,
                         WireHandshake(
@@ -532,13 +539,21 @@ class TransferCoordinator(
                             role = _role.value.name,
                             protocolVersion = 2,
                             sessionId = sessionId,
-                            laneIndex = 0
+                            laneIndex = 0,
+                            allowProfileDownload = allowProfileDl,
+                            profilePhotoBase64 = avatarBase64
                         )
+                    )
+                    val peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
+                    _connectedPeerProfile.value = PeerProfileInfo(
+                        deviceName = peerName,
+                        allowDownload = remoteHandshake.allowProfileDownload,
+                        photoBase64 = remoteHandshake.profilePhotoBase64
                     )
                     startControlSessionLoop(
                         socket = socket,
                         sessionId = sessionId,
-                        peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
+                        peerName = peerName
                     )
                 }
             } catch (_: Exception) {
@@ -560,6 +575,8 @@ class TransferCoordinator(
         scope.launch {
             try {
                 val myName = prefsRepo.deviceNickname.first()
+                val allowProfileDl = prefsRepo.allowProfileDownload.first()
+                val avatarBase64 = FileStorageHelper.encodeAvatarThumbnailBase64(prefsRepo.profilePhotoPath.first())
                 val out = DataOutputStream(socket.getOutputStream())
                 val input = DataInputStream(socket.getInputStream())
 
@@ -570,11 +587,18 @@ class TransferCoordinator(
                         role = _role.value.name,
                         protocolVersion = 2,
                         sessionId = sessionId,
-                        laneIndex = 0
+                        laneIndex = 0,
+                        allowProfileDownload = allowProfileDl,
+                        profilePhotoBase64 = avatarBase64
                     )
                 )
                 val remoteHandshake = TransferProtocol.readHandshake(input, context)
                 val peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
+                _connectedPeerProfile.value = PeerProfileInfo(
+                    deviceName = peerName,
+                    allowDownload = remoteHandshake.allowProfileDownload,
+                    photoBase64 = remoteHandshake.profilePhotoBase64
+                )
 
                 startControlSessionLoop(
                     socket = socket,
@@ -756,6 +780,7 @@ class TransferCoordinator(
         activeReceiveCoordinator = null
         _activeLanesCount.value = 1
         _connectedPeerName.value = null
+        _connectedPeerProfile.value = null
     }
 
     fun release() {

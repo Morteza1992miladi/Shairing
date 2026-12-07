@@ -97,6 +97,7 @@ import com.example.data.FileStorageHelper
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
+import com.example.model.PeerProfileInfo
 import com.example.model.SelectedFileItem
 import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferBatchFileItem
@@ -108,6 +109,8 @@ import com.example.ui.components.AnimatedSonarRadar
 import com.example.ui.components.InstalledAppsDialog
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
+import com.example.ui.components.ProfileAvatarBadge
+import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.components.QrScannerDialog
 import com.example.ui.components.SendSourceBottomSheet
 import com.example.ui.theme.CoralAlert
@@ -124,6 +127,7 @@ fun RadarScreen(
     discoveredPeers: List<DiscoveredPeer>,
     queuedFiles: List<SelectedFileItem>,
     connectedPeerName: String?,
+    connectedPeerProfile: PeerProfileInfo?,
     progress: TransferProgressState,
     localIpAddress: String?,
     receiverQrPayload: SimpleShareQrPayload,
@@ -146,6 +150,7 @@ fun RadarScreen(
     onCancelTransfer: () -> Unit,
     onResetCompleted: () -> Unit,
     onDisconnect: () -> Unit,
+    onDownloadPeerProfilePhoto: (String, ByteArray) -> Unit,
     onGoToHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -156,6 +161,7 @@ fun RadarScreen(
     var sheetAutoSend by remember { mutableStateOf(false) }
     var showAppsDialog by remember { mutableStateOf(false) }
     var appsDialogAutoSend by remember { mutableStateOf(false) }
+    var showPeerProfileDialog by remember { mutableStateOf(false) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -334,8 +340,10 @@ fun RadarScreen(
                     ConnectionPhase.CONNECTED -> {
                         ConnectedReadyCard(
                             peerName = connectedPeerName ?: stringResource(R.string.default_peer_name),
+                            peerProfile = connectedPeerProfile,
                             queuedFiles = queuedFiles,
                             activeLanesCount = activeLanesCount,
+                            onViewPeerProfile = { showPeerProfileDialog = true },
                             onPickFiles = {
                                 sheetAutoSend = false
                                 showSendSourceSheet = true
@@ -599,6 +607,25 @@ fun RadarScreen(
                 else filePickerLauncher.launch(mimes)
             },
             onDismiss = { showAppsDialog = false }
+        )
+    }
+
+    if (showPeerProfileDialog && connectedPeerProfile != null) {
+        val peerBytes = remember(connectedPeerProfile.photoBase64) {
+            FileStorageHelper.decodeBase64Bytes(connectedPeerProfile.photoBase64)
+        }
+        ProfilePhotoViewerDialog(
+            deviceName = connectedPeerProfile.deviceName,
+            localPhotoPath = null,
+            photoBytes = peerBytes,
+            allowDownload = connectedPeerProfile.allowDownload,
+            isOwnProfile = false,
+            onDownloadPhoto = {
+                if (peerBytes != null && connectedPeerProfile.allowDownload) {
+                    onDownloadPeerProfilePhoto(connectedPeerProfile.deviceName, peerBytes)
+                }
+            },
+            onDismiss = { showPeerProfileDialog = false }
         )
     }
 }
@@ -1008,12 +1035,17 @@ private fun ConnectingCard(onCancel: () -> Unit) {
 @Composable
 private fun ConnectedReadyCard(
     peerName: String,
+    peerProfile: PeerProfileInfo?,
     queuedFiles: List<SelectedFileItem>,
     activeLanesCount: Int,
+    onViewPeerProfile: () -> Unit,
     onPickFiles: () -> Unit,
     onSendNow: () -> Unit,
     onDisconnect: () -> Unit
 ) {
+    val peerAvatarBytes = remember(peerProfile?.photoBase64) {
+        FileStorageHelper.decodeBase64Bytes(peerProfile?.photoBase64)
+    }
     Card(
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1025,9 +1057,21 @@ private fun ConnectedReadyCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (peerProfile != null) {
+                ProfileAvatarBadge(
+                    deviceName = peerName,
+                    photoBytes = peerAvatarBytes,
+                    size = 64.dp,
+                    borderColor = EmeraldSurge,
+                    onClick = onViewPeerProfile,
+                    modifier = Modifier.testTag("connected_peer_avatar")
+                )
+            }
+
             Surface(
                 shape = CircleShape,
-                color = EmeraldSurge.copy(alpha = 0.16f)
+                color = EmeraldSurge.copy(alpha = 0.16f),
+                modifier = if (peerProfile != null) Modifier.clickable(onClick = onViewPeerProfile) else Modifier
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

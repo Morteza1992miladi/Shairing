@@ -210,8 +210,8 @@
     <string name="home_receive_shareit">دریافت از شریت</string>
     <string name="home_send_shareme">ارسال به شرمی</string>
     <string name="home_receive_shareme">دریافت از شرمی</string>
-    <string name="home_send_nfc">ارسال به NFC</string>
-    <string name="home_receive_nfc">دریافت از NFC</string>
+    <string name="home_send_nfc">ارسال با ان‌اف‌سی</string>
+    <string name="home_receive_nfc">دریافت از ان‌اف‌سی</string>
 
     <!-- SHAREit / ShareMe Bridge Mode (Bluetooth + Wi-Fi + Location isolated to Bridge only) -->
     <string name="bridge_title_send_shareit">ارسال به شریت (SHAREit)</string>
@@ -241,24 +241,74 @@
     <string name="bridge_received_count">%1$d فایل دریافت و در پوشه‌های مجزا ذخیره شد</string>
 
     <!-- NFC Transfer -->
-    <string name="nfc_hce_service_desc">تبادل فایل، عکس، ویدیو و نوشته با NFC در SimpleShare</string>
-    <string name="nfc_title_send">ارسال با NFC</string>
-    <string name="nfc_title_receive">دریافت با NFC</string>
-    <string name="nfc_not_supported">این گوشی از سخت‌افزار NFC پشتیبانی نمی‌کند</string>
-    <string name="nfc_disabled_warning">NFC گوشی خاموش است. برای ادامه آن را روشن کنید.</string>
-    <string name="nfc_turn_on_btn">روشن کردن NFC</string>
-    <string name="nfc_ready_status">NFC روشن و آماده اتصال است</string>
-    <string name="nfc_send_text_label">ارسال متن / نوشته فوری با NFC</string>
+    <string name="nfc_hce_service_desc">تبادل فایل، عکس، ویدیو و نوشته با ان‌اف‌سی در SimpleShare</string>
+    <string name="nfc_title_send">ارسال با ان‌اف‌سی</string>
+    <string name="nfc_title_receive">دریافت از ان‌اف‌سی</string>
+    <string name="nfc_not_supported">این گوشی از سخت‌افزار ان‌اف‌سی پشتیبانی نمی‌کند</string>
+    <string name="nfc_disabled_warning">ان‌اف‌سی گوشی خاموش است. برای ادامه آن را روشن کنید.</string>
+    <string name="nfc_turn_on_btn">روشن کردن ان‌اف‌سی</string>
+    <string name="nfc_ready_status">ان‌اف‌سی روشن و آماده اتصال است</string>
+    <string name="nfc_send_text_label">ارسال متن / نوشته فوری با ان‌اف‌سی</string>
     <string name="nfc_send_text_hint">متن، لینک یا یادداشت خود را بنویسید…</string>
     <string name="nfc_pick_files_btn">انتخاب عکس، ویدیو، برنامه یا فایل</string>
-    <string name="nfc_files_ready_summary">%1$d فایل آماده ارسال با تماس NFC</string>
+    <string name="nfc_files_ready_summary">%1$d فایل آماده ارسال با تماس ان‌اف‌سی</string>
     <string name="nfc_tap_to_send_hint">پشت دو گوشی را به هم نزدیک کنید تا ارسال فایل یا متن به صورت خودکار آغاز شود.</string>
     <string name="nfc_tap_to_receive_hint">پشت گوشی خود را به گوشی فرستنده نزدیک کنید؛ فایل‌ها، ویدیوها، عکس‌ها و نوشته‌ها خودکار دریافت می‌شوند.</string>
-    <string name="nfc_received_text_title">نوشته دریافت‌شده با NFC:</string>
+    <string name="nfc_received_text_title">نوشته دریافت‌شده با ان‌اف‌سی:</string>
     <string name="nfc_received_text_saved">نوشته با موفقیت دریافت و در پوشه فایل‌ها ذخیره شد</string>
     <string name="nfc_copy_text">کپی متن</string>
     <string name="nfc_text_copied">متن کپی شد</string>
-    <string name="nfc_payload_sent">اطلاعات اتصال / نوشته با NFC ارسال شد!</string>
-    <string name="nfc_connecting_peer">دستگاه از طریق NFC شناسایی شد؛ در حال برقراری انتقال پرسرعت…</string>
-    <string name="nfc_write_error">خطا در تبادل NFC؛ گوشی‌ها را دوباره نزدیک هم نگه دارید</string>
+    <string name="nfc_payload_sent">اطلاعات اتصال / نوشته با ان‌اف‌سی ارسال شد!</string>
+    <string name="nfc_connecting_peer">دستگاه از طریق ان‌اف‌سی شناسایی شد؛ در حال برقراری انتقال پرسرعت…</string>
+    <string name="nfc_write_error">خطا در تبادل ان‌اف‌سی؛ گوشی‌ها را دوباره نزدیک هم نگه دارید</string>
+
+    <!-- Profile Photo & Viewer -->
+    <string name="profile_section_title">پروفایل و عکس دستگاه</string>
+    <string name="profile_choose_photo">انتخاب عکس پروفایل</string>
+    <string name="profile_change_photo">تغییر عکس</string>
+    <string name="profile_remove_photo">حذف عکس</string>
+    <string name="profile_allow_download">اجازه دانلود عکس پروفایل</string>
+    <string name="profile_allow_download_desc">اگر خاموش باشد، سایر دستگاه‌ها فقط عکس پروفایل شما را می‌بینند و امکان دانلود ندارند</string>
+    <string name="profile_download_btn">دانلود عکس پروفایل</string>
+    <string name="profile_download_blocked">دانلود عکس پروفایل توسط این کاربر محدود شده است</string>
+    <string name="profile_saved_toast">عکس پروفایل ذخیره شد</string>
+    <string name="profile_save_failed_toast">امکان ذخیره عکس وجود ندارد</string>
+    <string name="profile_tap_to_view">مشاهده پروفایل</string>
+    <string name="profile_view_peer_photo">مشاهده عکس پروفایل مقابل</string>
+
+    <!-- Custom Background & Button Appearance -->
+    <string name="appearance_section_title">پس‌زمینه و شکل دکمه‌ها</string>
+    <string name="appearance_bg_title">عکس پس‌زمینه صفحه اصلی</string>
+    <string name="appearance_bg_choose">انتخاب عکس پس‌زمینه</string>
+    <string name="appearance_bg_clear">حذف پس‌زمینه</string>
+    <string name="appearance_customize_btn">تنظیم شکل، اندازه، رنگ و جایگاه دکمه‌ها</string>
+    <string name="customize_title">شخصی‌سازی ظاهر و دکمه‌ها</string>
+    <string name="customize_size_label">اندازه دکمه‌ها</string>
+    <string name="customize_size_small">کوچک</string>
+    <string name="customize_size_medium">متوسط</string>
+    <string name="customize_size_large">درشت</string>
+    <string name="customize_shape_label">شکل دکمه‌ها</string>
+    <string name="customize_shape_rounded_square">مربع گرد</string>
+    <string name="customize_shape_soft_rectangle">مستطیل نرم</string>
+    <string name="customize_shape_oval">بیضی</string>
+    <string name="customize_shape_circle">دایره‌ای</string>
+    <string name="customize_shape_cut_corner">گوشه‌برش</string>
+    <string name="customize_color_label">رنگ دکمه‌ها</string>
+    <string name="customize_color_default">پیش‌فرض</string>
+    <string name="customize_color_cyan">فیروزه‌ای</string>
+    <string name="customize_color_emerald">زمردی</string>
+    <string name="customize_color_violet">بنفش</string>
+    <string name="customize_color_coral">مرجانی</string>
+    <string name="customize_color_amber">کهربایی</string>
+    <string name="customize_color_royal">آبی</string>
+    <string name="customize_color_rose">صورتی</string>
+    <string name="customize_order_label">جابجایی بخش‌ها</string>
+    <string name="customize_section_primary">ارسال و دریافت فایل</string>
+    <string name="customize_section_shareit">شریت (SHAREit)</string>
+    <string name="customize_section_shareme">شرمی (ShareMe)</string>
+    <string name="customize_section_nfc">ان‌اف‌سی (NFC)</string>
+    <string name="customize_section_quickpick">نرم‌افزار، گالری و ویدیو</string>
+    <string name="customize_move_up">بالا</string>
+    <string name="customize_move_down">پایین</string>
+    <string name="customize_reset_btn">بازگشت به پیش‌فرض</string>
 </resources>

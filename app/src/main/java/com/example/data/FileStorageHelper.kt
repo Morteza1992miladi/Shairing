@@ -743,4 +743,131 @@ object FileStorageHelper {
         }
         return candidate
     }
+
+    fun saveInternalImageCopy(
+        context: Context,
+        sourceUri: Uri,
+        prefix: String,
+        maxDimensionPx: Int = 1600,
+        previousPath: String? = null
+    ): String? {
+        return runCatching {
+            val dir = File(context.filesDir, "custom_media").apply { if (!exists()) mkdirs() }
+            previousPath?.let { old ->
+                runCatching { File(old).delete() }
+            }
+            dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { stale ->
+                runCatching { stale.delete() }
+            }
+
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                android.graphics.BitmapFactory.decodeStream(input, null, bounds)
+            }
+            val maxSide = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+            var sample = 1
+            while (maxSide / sample > maxDimensionPx) {
+                sample *= 2
+            }
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                android.graphics.BitmapFactory.decodeStream(input, null, opts)
+            } ?: return@runCatching null
+
+            val outFile = File(dir, "${prefix}_${System.currentTimeMillis()}.jpg")
+            outFile.outputStream().use { out ->
+                decoded.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+                out.flush()
+            }
+            decoded.recycle()
+            outFile.absolutePath
+        }.getOrNull()
+    }
+
+    fun deleteInternalImageFile(path: String?) {
+        if (path.isNullOrBlank()) return
+        runCatching { File(path).delete() }
+    }
+
+    fun encodeAvatarThumbnailBase64(filePath: String?): String? {
+        if (filePath.isNullOrBlank()) return null
+        val file = File(filePath)
+        if (!file.exists()) return null
+        return runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+            val maxSide = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+            var sample = 1
+            while (maxSide / sample > 240) {
+                sample *= 2
+            }
+            val decoded = android.graphics.BitmapFactory.decodeFile(
+                file.absolutePath,
+                android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            ) ?: return@runCatching null
+
+            val targetMax = 160
+            val w = decoded.width
+            val h = decoded.height
+            val scale = minOf(1f, targetMax.toFloat() / maxOf(w, h).coerceAtLeast(1))
+            val scaled = if (scale < 1f) {
+                android.graphics.Bitmap.createScaledBitmap(
+                    decoded,
+                    (w * scale).toInt().coerceAtLeast(1),
+                    (h * scale).toInt().coerceAtLeast(1),
+                    true
+                ).also { decoded.recycle() }
+            } else {
+                decoded
+            }
+            val baos = java.io.ByteArrayOutputStream()
+            scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, baos)
+            scaled.recycle()
+            val bytes = baos.toByteArray()
+            if (bytes.size > 32 * 1024) return@runCatching null
+            android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        }.getOrNull()
+    }
+
+    fun decodeBase64Bytes(base64: String?): ByteArray? {
+        if (base64.isNullOrBlank()) return null
+        return runCatching {
+            android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+        }.getOrNull()
+    }
+
+    fun exportProfileImageToDownloads(
+        context: Context,
+        displayName: String,
+        localFilePath: String? = null,
+        imageBytes: ByteArray? = null,
+        storageConfig: StorageFolderConfig = StorageFolderConfig()
+    ): Uri? {
+        val safeBase = sanitizeFileName(displayName).take(32)
+        val fileName = "${safeBase}_avatar_${System.currentTimeMillis()}.jpg"
+        return runCatching {
+            val bytes = imageBytes ?: localFilePath?.let { path ->
+                val f = File(path)
+                if (f.exists()) f.readBytes() else null
+            } ?: return@runCatching null
+
+            val dest = createIncomingDestination(
+                context = context,
+                rawFileName = fileName,
+                mimeType = "image/jpeg",
+                category = FileCategory.IMAGE,
+                storageConfig = storageConfig
+            )
+            runCatching {
+                dest.outputStream.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                }
+                dest.finalizeFile()
+                dest.uri
+            }.onFailure {
+                dest.discardFile()
+            }.getOrNull()
+        }.getOrNull()
+    }
 }

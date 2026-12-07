@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,11 +12,13 @@ import com.example.data.AppLanguageHelper
 import com.example.data.AppPreferencesRepository
 import com.example.data.FileStorageHelper
 import com.example.data.StorageFolderConfig
+import com.example.model.ButtonAppearanceConfig
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.ExternalQrParseResult
 import com.example.model.FileCategory
 import com.example.model.NfcExchangePayload
+import com.example.model.PeerProfileInfo
 import com.example.model.SelectedFileItem
 import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferHistoryRecord
@@ -73,9 +76,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val transferHistory: StateFlow<List<TransferHistoryRecord>> = prefsRepo.transferHistory
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val profilePhotoPath: StateFlow<String?> = prefsRepo.profilePhotoPath
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val allowProfileDownload: StateFlow<Boolean> = prefsRepo.allowProfileDownload
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val backgroundPhotoPath: StateFlow<String?> = prefsRepo.backgroundPhotoPath
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val buttonAppearance: StateFlow<ButtonAppearanceConfig> = prefsRepo.buttonAppearance
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ButtonAppearanceConfig())
+
     val role: StateFlow<TransferRole> = coordinator.role
     val phase: StateFlow<ConnectionPhase> = coordinator.phase
     val connectedPeerName: StateFlow<String?> = coordinator.connectedPeerName
+    val connectedPeerProfile: StateFlow<PeerProfileInfo?> = coordinator.connectedPeerProfile
     val transferProgress: StateFlow<TransferProgressState> = coordinator.progress
     val discoveredPeers: StateFlow<List<DiscoveredPeer>> = coordinator.discoveredPeers
     val statusError: StateFlow<String?> = coordinator.statusError
@@ -466,6 +482,99 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearHistory() {
         viewModelScope.launch {
             prefsRepo.clearHistory()
+        }
+    }
+
+    fun updateProfilePhoto(uri: Uri) {
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                FileStorageHelper.saveInternalImageCopy(
+                    context = appContext,
+                    sourceUri = uri,
+                    prefix = "profile_avatar",
+                    maxDimensionPx = 900,
+                    previousPath = profilePhotoPath.value
+                )
+            }
+            if (savedPath != null) {
+                prefsRepo.setProfilePhotoPath(savedPath)
+            }
+        }
+    }
+
+    fun removeProfilePhoto() {
+        viewModelScope.launch {
+            val oldPath = profilePhotoPath.value
+            withContext(Dispatchers.IO) {
+                FileStorageHelper.deleteInternalImageFile(oldPath)
+            }
+            prefsRepo.setProfilePhotoPath(null)
+        }
+    }
+
+    fun setAllowProfileDownload(allowed: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setAllowProfileDownload(allowed)
+        }
+    }
+
+    fun downloadProfilePhoto(displayName: String, localPath: String?, imageBytes: ByteArray?) {
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                FileStorageHelper.exportProfileImageToDownloads(
+                    context = appContext,
+                    displayName = displayName,
+                    localFilePath = localPath,
+                    imageBytes = imageBytes,
+                    storageConfig = storageConfig.value
+                )
+            }
+            val lctx = AppLanguageHelper.createLocalizedContext(appContext)
+            val msg = if (uri != null) {
+                lctx.getString(R.string.profile_saved_toast)
+            } else {
+                lctx.getString(R.string.profile_save_failed_toast)
+            }
+            Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun updateBackgroundPhoto(uri: Uri) {
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                FileStorageHelper.saveInternalImageCopy(
+                    context = appContext,
+                    sourceUri = uri,
+                    prefix = "home_bg",
+                    maxDimensionPx = 2000,
+                    previousPath = backgroundPhotoPath.value
+                )
+            }
+            if (savedPath != null) {
+                prefsRepo.setBackgroundPhotoPath(savedPath)
+            }
+        }
+    }
+
+    fun clearBackgroundPhoto() {
+        viewModelScope.launch {
+            val oldPath = backgroundPhotoPath.value
+            withContext(Dispatchers.IO) {
+                FileStorageHelper.deleteInternalImageFile(oldPath)
+            }
+            prefsRepo.setBackgroundPhotoPath(null)
+        }
+    }
+
+    fun updateButtonAppearance(config: ButtonAppearanceConfig) {
+        viewModelScope.launch {
+            prefsRepo.setButtonAppearance(config)
+        }
+    }
+
+    fun resetButtonAppearance() {
+        viewModelScope.launch {
+            prefsRepo.setButtonAppearance(ButtonAppearanceConfig())
         }
     }
 

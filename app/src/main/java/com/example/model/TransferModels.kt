@@ -117,8 +117,89 @@ data class WireHandshake(
     val role: String, // "SENDER" or "RECEIVER"
     val protocolVersion: Int = 2,
     val sessionId: String = "",
-    val laneIndex: Int = 0 // 0 = control+primary, 1..3 = parallel worker lanes
+    val laneIndex: Int = 0, // 0 = control+primary, 1..3 = parallel worker lanes
+    val allowProfileDownload: Boolean = true,
+    val profilePhotoBase64: String? = null
 )
+
+data class PeerProfileInfo(
+    val deviceName: String,
+    val allowDownload: Boolean = true,
+    val photoBase64: String? = null
+)
+
+@Serializable
+enum class ButtonSizeOption {
+    SMALL,
+    MEDIUM,
+    LARGE
+}
+
+@Serializable
+enum class ButtonShapeOption {
+    ROUNDED_SQUARE,
+    SOFT_RECTANGLE,
+    OVAL,
+    CIRCLE,
+    CUT_CORNER
+}
+
+@Serializable
+enum class ButtonColorPreset {
+    DEFAULT,
+    CYAN,
+    EMERALD,
+    VIOLET,
+    CORAL,
+    AMBER,
+    ROYAL_BLUE,
+    ROSE
+}
+
+@Serializable
+enum class HomeSectionId {
+    PRIMARY_TRANSFER,
+    BRIDGE_SHAREIT,
+    BRIDGE_SHAREME,
+    NFC_TRANSFER,
+    QUICK_PICK
+}
+
+@Serializable
+data class ButtonAppearanceConfig(
+    val size: ButtonSizeOption = ButtonSizeOption.MEDIUM,
+    val shape: ButtonShapeOption = ButtonShapeOption.ROUNDED_SQUARE,
+    val colorPreset: ButtonColorPreset = ButtonColorPreset.DEFAULT,
+    val sectionOrder: List<HomeSectionId> = defaultSectionOrder()
+) {
+    fun normalized(): ButtonAppearanceConfig {
+        val defaults = defaultSectionOrder()
+        val seen = sectionOrder.distinct()
+        val completeOrder = seen + defaults.filterNot { it in seen }
+        return copy(sectionOrder = completeOrder)
+    }
+
+    fun moveSection(id: HomeSectionId, delta: Int): ButtonAppearanceConfig {
+        val current = normalized().sectionOrder.toMutableList()
+        val idx = current.indexOf(id)
+        if (idx < 0) return this
+        val target = (idx + delta).coerceIn(0, current.lastIndex)
+        if (target == idx) return this
+        val item = current.removeAt(idx)
+        current.add(target, item)
+        return copy(sectionOrder = current)
+    }
+
+    companion object {
+        fun defaultSectionOrder(): List<HomeSectionId> = listOf(
+            HomeSectionId.PRIMARY_TRANSFER,
+            HomeSectionId.BRIDGE_SHAREIT,
+            HomeSectionId.BRIDGE_SHAREME,
+            HomeSectionId.NFC_TRANSFER,
+            HomeSectionId.QUICK_PICK
+        )
+    }
+}
 
 @Serializable
 data class WireManifestItem(

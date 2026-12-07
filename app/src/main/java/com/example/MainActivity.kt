@@ -136,6 +136,10 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val currentDestination = backStackEntry?.destination
 
     val deviceNickname by viewModel.deviceNickname.collectAsStateWithLifecycle()
+    val profilePhotoPath by viewModel.profilePhotoPath.collectAsStateWithLifecycle()
+    val allowProfileDownload by viewModel.allowProfileDownload.collectAsStateWithLifecycle()
+    val backgroundPhotoPath by viewModel.backgroundPhotoPath.collectAsStateWithLifecycle()
+    val buttonAppearance by viewModel.buttonAppearance.collectAsStateWithLifecycle()
     val themePreference by viewModel.themePreference.collectAsStateWithLifecycle()
     val languageTag by viewModel.languageTag.collectAsStateWithLifecycle()
     val storageConfig by viewModel.storageConfig.collectAsStateWithLifecycle()
@@ -146,6 +150,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val hasWifiPermission by viewModel.hasWifiPermission.collectAsStateWithLifecycle()
     val discoveredPeers by viewModel.discoveredPeers.collectAsStateWithLifecycle()
     val connectedPeerName by viewModel.connectedPeerName.collectAsStateWithLifecycle()
+    val connectedPeerProfile by viewModel.connectedPeerProfile.collectAsStateWithLifecycle()
     val transferProgress by viewModel.transferProgress.collectAsStateWithLifecycle()
     val localIpAddress by viewModel.localIpAddress.collectAsStateWithLifecycle()
     val receiverQrPayload by viewModel.receiverQrPayload.collectAsStateWithLifecycle()
@@ -259,8 +264,25 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                     composable<HomeRoute> {
                         HomeScreen(
                             deviceNickname = deviceNickname,
+                            profilePhotoPath = profilePhotoPath,
+                            allowProfileDownload = allowProfileDownload,
+                            backgroundPhotoPath = backgroundPhotoPath,
+                            buttonAppearance = buttonAppearance,
                             queuedFiles = queuedFiles,
                             recentHistory = historyRecords,
+                            onPickProfilePhoto = viewModel::updateProfilePhoto,
+                            onSetAllowProfileDownload = viewModel::setAllowProfileDownload,
+                            onDownloadOwnProfilePhoto = {
+                                viewModel.downloadProfilePhoto(
+                                    displayName = deviceNickname,
+                                    localPath = profilePhotoPath,
+                                    imageBytes = null
+                                )
+                            },
+                            onPickBackgroundPhoto = viewModel::updateBackgroundPhoto,
+                            onClearBackgroundPhoto = viewModel::clearBackgroundPhoto,
+                            onUpdateButtonAppearance = viewModel::updateButtonAppearance,
+                            onResetButtonAppearance = viewModel::resetButtonAppearance,
                             onAddUris = viewModel::addPickedUris,
                             onAddSelectedFiles = { files ->
                                 viewModel.addSelectedFiles(files, autoSendIfConnected = false)
@@ -297,6 +319,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             discoveredPeers = discoveredPeers,
                             queuedFiles = queuedFiles,
                             connectedPeerName = connectedPeerName,
+                            connectedPeerProfile = connectedPeerProfile,
                             progress = transferProgress,
                             localIpAddress = localIpAddress,
                             receiverQrPayload = receiverQrPayload,
@@ -331,6 +354,13 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             onCancelTransfer = viewModel::cancelTransfer,
                             onResetCompleted = viewModel::resetCompleted,
                             onDisconnect = viewModel::disconnectPeer,
+                            onDownloadPeerProfilePhoto = { peerName, bytes ->
+                                viewModel.downloadProfilePhoto(
+                                    displayName = peerName,
+                                    localPath = null,
+                                    imageBytes = bytes
+                                )
+                            },
                             onGoToHistory = { navigateToTab(HistoryRoute) },
                             modifier = Modifier.widthIn(max = 720.dp)
                         )
@@ -349,11 +379,29 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                     composable<SettingsRoute> {
                         SettingsScreen(
                             deviceNickname = deviceNickname,
+                            profilePhotoPath = profilePhotoPath,
+                            allowProfileDownload = allowProfileDownload,
+                            backgroundPhotoPath = backgroundPhotoPath,
+                            buttonAppearance = buttonAppearance,
                             themePreference = themePreference,
                             languageTag = languageTag,
                             storageConfig = storageConfig,
                             hasWifiPermission = hasWifiPermission,
                             onSaveNickname = viewModel::updateNickname,
+                            onPickProfilePhoto = viewModel::updateProfilePhoto,
+                            onRemoveProfilePhoto = viewModel::removeProfilePhoto,
+                            onSetAllowProfileDownload = viewModel::setAllowProfileDownload,
+                            onDownloadOwnProfilePhoto = {
+                                viewModel.downloadProfilePhoto(
+                                    displayName = deviceNickname,
+                                    localPath = profilePhotoPath,
+                                    imageBytes = null
+                                )
+                            },
+                            onPickBackgroundPhoto = viewModel::updateBackgroundPhoto,
+                            onClearBackgroundPhoto = viewModel::clearBackgroundPhoto,
+                            onUpdateButtonAppearance = viewModel::updateButtonAppearance,
+                            onResetButtonAppearance = viewModel::resetButtonAppearance,
                             onSelectTheme = viewModel::setThemePreference,
                             onSelectLanguage = viewModel::setLanguageTag,
                             onFolderPickedFromSystem = viewModel::onFolderPickedFromSystem,

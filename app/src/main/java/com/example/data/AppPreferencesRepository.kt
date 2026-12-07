@@ -4,9 +4,11 @@ import android.content.Context
 import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.ButtonAppearanceConfig
 import com.example.model.TransferHistoryRecord
 import com.example.ui.theme.ThemePreference
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,10 @@ class AppPreferencesRepository(private val context: Context) {
         val STORAGE_TREE_URI = stringPreferencesKey("storage_tree_uri")
         val STORAGE_FOLDER_NAME = stringPreferencesKey("storage_folder_name")
         val TRANSFER_HISTORY = stringPreferencesKey("transfer_history")
+        val PROFILE_PHOTO_PATH = stringPreferencesKey("profile_photo_path")
+        val ALLOW_PROFILE_DOWNLOAD = booleanPreferencesKey("allow_profile_download")
+        val BACKGROUND_PHOTO_PATH = stringPreferencesKey("background_photo_path")
+        val BUTTON_APPEARANCE_JSON = stringPreferencesKey("button_appearance_json")
     }
 
     private val defaultDeviceName: String
@@ -72,6 +78,24 @@ class AppPreferencesRepository(private val context: Context) {
         val raw = prefs[Keys.TRANSFER_HISTORY] ?: return@map emptyList()
         runCatching { json.decodeFromString<List<TransferHistoryRecord>>(raw) }
             .getOrDefault(emptyList())
+    }
+
+    val profilePhotoPath: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.PROFILE_PHOTO_PATH]?.takeIf { it.isNotBlank() }
+    }
+
+    val allowProfileDownload: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.ALLOW_PROFILE_DOWNLOAD] ?: true
+    }
+
+    val backgroundPhotoPath: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.BACKGROUND_PHOTO_PATH]?.takeIf { it.isNotBlank() }
+    }
+
+    val buttonAppearance: Flow<ButtonAppearanceConfig> = context.dataStore.data.map { prefs ->
+        val raw = prefs[Keys.BUTTON_APPEARANCE_JSON] ?: return@map ButtonAppearanceConfig()
+        runCatching { json.decodeFromString<ButtonAppearanceConfig>(raw).normalized() }
+            .getOrDefault(ButtonAppearanceConfig())
     }
 
     suspend fun setDeviceNickname(name: String) {
@@ -110,6 +134,39 @@ class AppPreferencesRepository(private val context: Context) {
         val cleaned = folderName.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(48)
         context.dataStore.edit { prefs ->
             prefs[Keys.STORAGE_FOLDER_NAME] = cleaned
+        }
+    }
+
+    suspend fun setProfilePhotoPath(path: String?) {
+        context.dataStore.edit { prefs ->
+            if (path.isNullOrBlank()) {
+                prefs.remove(Keys.PROFILE_PHOTO_PATH)
+            } else {
+                prefs[Keys.PROFILE_PHOTO_PATH] = path
+            }
+        }
+    }
+
+    suspend fun setAllowProfileDownload(allowed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ALLOW_PROFILE_DOWNLOAD] = allowed
+        }
+    }
+
+    suspend fun setBackgroundPhotoPath(path: String?) {
+        context.dataStore.edit { prefs ->
+            if (path.isNullOrBlank()) {
+                prefs.remove(Keys.BACKGROUND_PHOTO_PATH)
+            } else {
+                prefs[Keys.BACKGROUND_PHOTO_PATH] = path
+            }
+        }
+    }
+
+    suspend fun setButtonAppearance(config: ButtonAppearanceConfig) {
+        val normalized = config.normalized()
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BUTTON_APPEARANCE_JSON] = json.encodeToString(normalized)
         }
     }
 

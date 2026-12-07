@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -25,16 +26,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
@@ -49,6 +55,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,21 +77,39 @@ import com.example.data.AppLanguageHelper
 import com.example.data.AppPreferencesRepository
 import com.example.data.FileStorageHelper
 import com.example.data.StorageFolderConfig
+import com.example.model.ButtonAppearanceConfig
+import com.example.ui.components.ButtonCustomizationDialog
 import com.example.ui.components.LanguagePickerDialog
+import com.example.ui.components.ProfileAvatarBadge
+import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
 import com.example.ui.theme.ThemePreference
+import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     deviceNickname: String,
+    profilePhotoPath: String?,
+    allowProfileDownload: Boolean,
+    backgroundPhotoPath: String?,
+    buttonAppearance: ButtonAppearanceConfig,
     themePreference: ThemePreference,
     languageTag: String,
     storageConfig: StorageFolderConfig,
     hasWifiPermission: Boolean,
     onSaveNickname: (String) -> Unit,
+    onPickProfilePhoto: (Uri) -> Unit,
+    onRemoveProfilePhoto: () -> Unit,
+    onSetAllowProfileDownload: (Boolean) -> Unit,
+    onDownloadOwnProfilePhoto: () -> Unit,
+    onPickBackgroundPhoto: (Uri) -> Unit,
+    onClearBackgroundPhoto: () -> Unit,
+    onUpdateButtonAppearance: (ButtonAppearanceConfig) -> Unit,
+    onResetButtonAppearance: () -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectLanguage: (String) -> Unit,
     onFolderPickedFromSystem: (Uri, (Boolean) -> Unit) -> Unit,
@@ -97,6 +122,15 @@ fun SettingsScreen(
     var nicknameInput by remember { mutableStateOf(deviceNickname) }
     var folderNameInput by remember { mutableStateOf(storageConfig.folderName) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showProfileViewer by remember { mutableStateOf(false) }
+    var showCustomizeDialog by remember { mutableStateOf(false) }
+
+    val hasProfilePhoto = remember(profilePhotoPath) {
+        profilePhotoPath != null && File(profilePhotoPath).exists()
+    }
+    val hasBackgroundPhoto = remember(backgroundPhotoPath) {
+        backgroundPhotoPath != null && File(backgroundPhotoPath).exists()
+    }
 
     LaunchedEffect(deviceNickname) {
         nicknameInput = deviceNickname
@@ -115,6 +149,18 @@ fun SettingsScreen(
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
+
+    val profilePhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) onPickProfilePhoto(uri)
+    }
+
+    val backgroundPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) onPickBackgroundPhoto(uri)
+    }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -154,6 +200,210 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
+        }
+
+        // Profile Photo & Download Permission Card
+        item {
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_profile_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ProfileAvatarBadge(
+                            deviceName = deviceNickname,
+                            localPhotoPath = profilePhotoPath,
+                            size = 64.dp,
+                            borderColor = ElectricCyan,
+                            onClick = { showProfileViewer = true },
+                            modifier = Modifier.testTag("settings_profile_avatar")
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccountCircle,
+                                    contentDescription = null,
+                                    tint = ElectricCyan,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.profile_section_title),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            Text(
+                                text = deviceNickname,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = ElectricCyan
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                profilePhotoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_pick_profile_photo")
+                        ) {
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (hasProfilePhoto) {
+                                    stringResource(R.string.profile_change_photo)
+                                } else {
+                                    stringResource(R.string.profile_choose_photo)
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (hasProfilePhoto) {
+                            OutlinedButton(
+                                onClick = onRemoveProfilePhoto,
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CoralAlert),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("settings_remove_profile_photo")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.profile_remove_photo)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.profile_allow_download),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.profile_allow_download_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = allowProfileDownload,
+                            onCheckedChange = onSetAllowProfileDownload,
+                            modifier = Modifier.testTag("settings_allow_profile_download_switch")
+                        )
+                    }
+                }
+            }
+        }
+
+        // Background & Button Appearance Card
+        item {
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_appearance_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = ElectricCyan)
+                        Text(
+                            text = stringResource(R.string.appearance_section_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                backgroundPhotoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_pick_background_button")
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.appearance_bg_choose),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (hasBackgroundPhoto) {
+                            OutlinedButton(
+                                onClick = onClearBackgroundPhoto,
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CoralAlert),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("settings_clear_background_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.appearance_bg_clear)
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = { showCustomizeDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_customize_buttons")
+                    ) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.appearance_customize_btn),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
 
         // Language Selector Card
@@ -608,6 +858,39 @@ fun SettingsScreen(
                 onSelectLanguage(tag)
             },
             onDismiss = { showLanguageDialog = false }
+        )
+    }
+
+    if (showProfileViewer) {
+        ProfilePhotoViewerDialog(
+            deviceName = deviceNickname,
+            localPhotoPath = profilePhotoPath,
+            allowDownload = allowProfileDownload,
+            isOwnProfile = true,
+            onToggleAllowDownload = onSetAllowProfileDownload,
+            onChangePhoto = {
+                profilePhotoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onDownloadPhoto = onDownloadOwnProfilePhoto,
+            onDismiss = { showProfileViewer = false }
+        )
+    }
+
+    if (showCustomizeDialog) {
+        ButtonCustomizationDialog(
+            config = buttonAppearance,
+            hasBackgroundPhoto = hasBackgroundPhoto,
+            onUpdateConfig = onUpdateButtonAppearance,
+            onPickBackgroundPhoto = {
+                backgroundPhotoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onClearBackgroundPhoto = onClearBackgroundPhoto,
+            onResetConfig = onResetButtonAppearance,
+            onDismiss = { showCustomizeDialog = false }
         )
     }
 }

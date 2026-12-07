@@ -16,15 +16,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -36,15 +41,13 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,28 +78,53 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.FileStorageHelper
+import com.example.model.ButtonAppearanceConfig
+import com.example.model.ButtonColorPreset
+import com.example.model.ButtonShapeOption
+import com.example.model.ButtonSizeOption
 import com.example.model.ExternalBridgeTarget
+import com.example.model.HomeSectionId
 import com.example.model.SelectedFileItem
 import com.example.model.TransferHistoryRecord
+import com.example.ui.components.ButtonCustomizationDialog
 import com.example.ui.components.InstalledAppsDialog
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
+import com.example.ui.components.ProfileAvatarBadge
+import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.components.SendSourceBottomSheet
+import com.example.ui.components.toComposeShape
 import com.example.ui.theme.AmberWarm
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
 import com.example.ui.theme.UltravioletAccent
+import java.io.File
 
 @Composable
 fun HomeScreen(
     deviceNickname: String,
+    profilePhotoPath: String?,
+    allowProfileDownload: Boolean,
+    backgroundPhotoPath: String?,
+    buttonAppearance: ButtonAppearanceConfig,
     queuedFiles: List<SelectedFileItem>,
     recentHistory: List<TransferHistoryRecord>,
+    onPickProfilePhoto: (Uri) -> Unit,
+    onSetAllowProfileDownload: (Boolean) -> Unit,
+    onDownloadOwnProfilePhoto: () -> Unit,
+    onPickBackgroundPhoto: (Uri) -> Unit,
+    onClearBackgroundPhoto: () -> Unit,
+    onUpdateButtonAppearance: (ButtonAppearanceConfig) -> Unit,
+    onResetButtonAppearance: () -> Unit,
     onAddUris: (List<Uri>) -> Unit,
     onAddSelectedFiles: (List<SelectedFileItem>) -> Unit,
     onRemoveQueuedFile: (String) -> Unit,
@@ -109,12 +138,33 @@ fun HomeScreen(
 ) {
     var showSendSourceSheet by remember { mutableStateOf(false) }
     var showAppsDialog by remember { mutableStateOf(false) }
+    var showProfileViewer by remember { mutableStateOf(false) }
+    var showCustomizeDialog by remember { mutableStateOf(false) }
+
+    val normalizedAppearance = remember(buttonAppearance) { buttonAppearance.normalized() }
+    val bgFile = remember(backgroundPhotoPath) {
+        backgroundPhotoPath?.let { File(it) }?.takeIf { it.exists() }
+    }
 
     // Zero-permission Android Photo Picker (Images & Videos)
     val mediaPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) onAddUris(uris)
+    }
+
+    // Zero-permission Photo Picker for Profile Photo
+    val profilePhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) onPickProfilePhoto(uri)
+    }
+
+    // Zero-permission Photo Picker for Custom Background
+    val backgroundPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) onPickBackgroundPhoto(uri)
     }
 
     // Zero-permission Storage Access Framework (Documents, Archives, APKs, Any File)
@@ -124,292 +174,370 @@ fun HomeScreen(
         if (uris.isNotEmpty()) onAddUris(uris)
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Hero Header Card with generated artwork
-        item {
-            HeroTransferBanner(deviceNickname = deviceNickname)
+    Box(modifier = modifier.fillMaxSize()) {
+        if (bgFile != null) {
+            AsyncImage(
+                model = bgFile,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.56f))
+            )
         }
 
-        // Giant Dual Send / Receive Cards
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                PrimaryActionTile(
-                    title = stringResource(R.string.home_send_title),
-                    subtitle = stringResource(R.string.home_send_subtitle),
-                    icon = Icons.Rounded.Upload,
-                    gradientColors = listOf(Color(0xFF0091B5), Color(0xFF00D2EB)),
-                    onClick = { showSendSourceSheet = true },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_send_button")
-                )
-
-                PrimaryActionTile(
-                    title = stringResource(R.string.home_receive_title),
-                    subtitle = stringResource(R.string.home_receive_subtitle),
-                    icon = Icons.Rounded.Download,
-                    gradientColors = listOf(Color(0xFF009458), Color(0xFF00D67D)),
-                    onClick = onGoToReceiveRadar,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_receive_button")
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Hero Header Card with enlarged Profile Avatar & clean device name (no prefix)
+            item(key = "hero_banner") {
+                HeroTransferBanner(
+                    deviceNickname = deviceNickname,
+                    profilePhotoPath = profilePhotoPath,
+                    onClickProfile = { showProfileViewer = true },
+                    onOpenCustomize = { showCustomizeDialog = true }
                 )
             }
-        }
 
-        // Compact Bridge & NFC Rows under Send / Receive
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Row 1: SHAREit (Send / Receive)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CompactDualBridgeTile(
-                        title = stringResource(R.string.home_send_shareit),
-                        icon = Icons.Rounded.Upload,
-                        accent = Color(0xFF2196F3),
-                        onClick = { onOpenBridge(ExternalBridgeTarget.SHAREIT, true) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_send_shareit_button")
-                    )
-                    CompactDualBridgeTile(
-                        title = stringResource(R.string.home_receive_shareit),
-                        icon = Icons.Rounded.Download,
-                        accent = Color(0xFF00BFA5),
-                        onClick = { onOpenBridge(ExternalBridgeTarget.SHAREIT, false) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_receive_shareit_button")
-                    )
-                }
-
-                // Row 2: ShareMe (Send / Receive)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CompactDualBridgeTile(
-                        title = stringResource(R.string.home_send_shareme),
-                        icon = Icons.Rounded.SwapHoriz,
-                        accent = AmberWarm,
-                        onClick = { onOpenBridge(ExternalBridgeTarget.SHAREME, true) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_send_shareme_button")
-                    )
-                    CompactDualBridgeTile(
-                        title = stringResource(R.string.home_receive_shareme),
-                        icon = Icons.Rounded.Download,
-                        accent = EmeraldSurge,
-                        onClick = { onOpenBridge(ExternalBridgeTarget.SHAREME, false) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_receive_shareme_button")
-                    )
-                }
-
-                // Row 3: NFC (Send / Receive)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CompactDualBridgeTile(
-                        title = stringResource(R.string.home_send_nfc),
-                        icon = Icons.Rounded.Nfc,
-                        accent = UltravioletAccent,
-                        onClick = { onOpenNfc(true) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_send_nfc_button")
-                    )
-                    CompactDualBridgeTile(
-                        title = stringResource(R.string.home_receive_nfc),
-                        icon = Icons.Rounded.Nfc,
-                        accent = ElectricCyan,
-                        onClick = { onOpenNfc(false) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_receive_nfc_button")
-                    )
-                }
-            }
-        }
-
-        // Quick-Pick Category Shortcuts
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.home_quick_pick_header),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                QuickPickChip(
-                    label = stringResource(R.string.home_pick_apps),
-                    icon = Icons.Rounded.Apps,
-                    accent = EmeraldSurge,
-                    onClick = { showAppsDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("pick_apps_button")
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickPickChip(
-                        label = stringResource(R.string.home_pick_media),
-                        icon = Icons.Rounded.PhotoLibrary,
-                        accent = ElectricCyan,
-                        onClick = {
-                            mediaPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+            // Dynamic Ordered Action Sections
+            normalizedAppearance.sectionOrder.forEach { sectionId ->
+                when (sectionId) {
+                    HomeSectionId.PRIMARY_TRANSFER -> {
+                        item(key = sectionId.name) {
+                            val sendColors = resolvePrimaryGradient(
+                                preset = normalizedAppearance.colorPreset,
+                                isSend = true
                             )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("pick_media_button")
-                    )
-                    QuickPickChip(
-                        label = stringResource(R.string.home_pick_videos),
-                        icon = Icons.Rounded.Movie,
-                        accent = CoralAlert,
-                        onClick = {
-                            mediaPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                            val receiveColors = resolvePrimaryGradient(
+                                preset = normalizedAppearance.colorPreset,
+                                isSend = false
                             )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("pick_videos_button")
-                    )
-                }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                PrimaryActionTile(
+                                    title = stringResource(R.string.home_send_title),
+                                    subtitle = stringResource(R.string.home_send_subtitle),
+                                    icon = Icons.Rounded.Upload,
+                                    gradientColors = sendColors,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { showSendSourceSheet = true },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_send_button")
+                                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickPickChip(
-                        label = stringResource(R.string.home_pick_documents),
-                        icon = Icons.Rounded.Description,
-                        accent = EmeraldSurge,
-                        onClick = {
-                            documentPickerLauncher.launch(
-                                arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.*")
+                                PrimaryActionTile(
+                                    title = stringResource(R.string.home_receive_title),
+                                    subtitle = stringResource(R.string.home_receive_subtitle),
+                                    icon = Icons.Rounded.Download,
+                                    gradientColors = receiveColors,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = onGoToReceiveRadar,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_receive_button")
+                                )
+                            }
+                        }
+                    }
+
+                    HomeSectionId.BRIDGE_SHAREIT -> {
+                        item(key = sectionId.name) {
+                            val accents = resolveBridgeAccentPair(
+                                preset = normalizedAppearance.colorPreset,
+                                defaultFirst = Color(0xFF2196F3),
+                                defaultSecond = Color(0xFF00BFA5)
                             )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("pick_docs_button")
-                    )
-                    QuickPickChip(
-                        label = stringResource(R.string.home_pick_any),
-                        icon = Icons.Rounded.FolderOpen,
-                        accent = UltravioletAccent,
-                        onClick = {
-                            documentPickerLauncher.launch(arrayOf("*/*"))
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("pick_any_button")
-                    )
-                }
-            }
-        }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CompactDualBridgeTile(
+                                    title = stringResource(R.string.home_send_shareit),
+                                    icon = Icons.Rounded.Upload,
+                                    accent = accents.first,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREIT, true) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_send_shareit_button")
+                                )
+                                CompactDualBridgeTile(
+                                    title = stringResource(R.string.home_receive_shareit),
+                                    icon = Icons.Rounded.Download,
+                                    accent = accents.second,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREIT, false) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_receive_shareit_button")
+                                )
+                            }
+                        }
+                    }
 
-        // Selected Files Queue
-        item {
-            AnimatedVisibility(
-                visible = queuedFiles.isNotEmpty(),
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                QueuedFilesCard(
-                    queuedFiles = queuedFiles,
-                    onAddMore = { showSendSourceSheet = true },
-                    onRemove = onRemoveQueuedFile,
-                    onClear = onClearQueue,
-                    onSendNow = onGoToSendRadar
-                )
-            }
-        }
+                    HomeSectionId.BRIDGE_SHAREME -> {
+                        item(key = sectionId.name) {
+                            val accents = resolveBridgeAccentPair(
+                                preset = normalizedAppearance.colorPreset,
+                                defaultFirst = AmberWarm,
+                                defaultSecond = EmeraldSurge
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CompactDualBridgeTile(
+                                    title = stringResource(R.string.home_send_shareme),
+                                    icon = Icons.Rounded.SwapHoriz,
+                                    accent = accents.first,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREME, true) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_send_shareme_button")
+                                )
+                                CompactDualBridgeTile(
+                                    title = stringResource(R.string.home_receive_shareme),
+                                    icon = Icons.Rounded.Download,
+                                    accent = accents.second,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREME, false) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_receive_shareme_button")
+                                )
+                            }
+                        }
+                    }
 
-        // Recent Transfers Preview
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.home_recent_header),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                if (recentHistory.isNotEmpty()) {
-                    TextButton(
-                        onClick = onGoToHistory,
-                        modifier = Modifier.testTag("see_all_history_button")
-                    ) {
-                        Text(stringResource(R.string.home_recent_see_all))
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    HomeSectionId.NFC_TRANSFER -> {
+                        item(key = sectionId.name) {
+                            val accents = resolveBridgeAccentPair(
+                                preset = normalizedAppearance.colorPreset,
+                                defaultFirst = UltravioletAccent,
+                                defaultSecond = ElectricCyan
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CompactDualBridgeTile(
+                                    title = stringResource(R.string.home_send_nfc),
+                                    icon = Icons.Rounded.Nfc,
+                                    accent = accents.first,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { onOpenNfc(true) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_send_nfc_button")
+                                )
+                                CompactDualBridgeTile(
+                                    title = stringResource(R.string.home_receive_nfc),
+                                    icon = Icons.Rounded.Nfc,
+                                    accent = accents.second,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { onOpenNfc(false) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .testTag("home_receive_nfc_button")
+                                )
+                            }
+                        }
+                    }
+
+                    HomeSectionId.QUICK_PICK -> {
+                        // Apps, Gallery & Videos only (Documents & File Manager removed from Home Quick-Pick)
+                        item(key = sectionId.name) {
+                            val accents = resolveBridgeAccentPair(
+                                preset = normalizedAppearance.colorPreset,
+                                defaultFirst = ElectricCyan,
+                                defaultSecond = CoralAlert
+                            )
+                            val appsAccent = if (normalizedAppearance.colorPreset == ButtonColorPreset.DEFAULT) {
+                                EmeraldSurge
+                            } else {
+                                accents.first
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.home_quick_pick_header),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+
+                                QuickPickChip(
+                                    label = stringResource(R.string.home_pick_apps),
+                                    icon = Icons.Rounded.Apps,
+                                    accent = appsAccent,
+                                    sizeOption = normalizedAppearance.size,
+                                    shapeOption = normalizedAppearance.shape,
+                                    onClick = { showAppsDialog = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pick_apps_button")
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    QuickPickChip(
+                                        label = stringResource(R.string.home_pick_media),
+                                        icon = Icons.Rounded.PhotoLibrary,
+                                        accent = accents.first,
+                                        sizeOption = normalizedAppearance.size,
+                                        shapeOption = normalizedAppearance.shape,
+                                        onClick = {
+                                            mediaPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("pick_media_button")
+                                    )
+                                    QuickPickChip(
+                                        label = stringResource(R.string.home_pick_videos),
+                                        icon = Icons.Rounded.Movie,
+                                        accent = accents.second,
+                                        sizeOption = normalizedAppearance.size,
+                                        shapeOption = normalizedAppearance.shape,
+                                        onClick = {
+                                            mediaPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("pick_videos_button")
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        if (recentHistory.isEmpty()) {
-            item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
+            // Selected Files Queue
+            item(key = "queued_files") {
+                AnimatedVisibility(
+                    visible = queuedFiles.isNotEmpty(),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                    QueuedFilesCard(
+                        queuedFiles = queuedFiles,
+                        onAddMore = { showSendSourceSheet = true },
+                        onRemove = onRemoveQueuedFile,
+                        onClear = onClearQueue,
+                        onSendNow = onGoToSendRadar
+                    )
+                }
+            }
+
+            // Recent Transfers Preview Header
+            item(key = "recent_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_recent_header),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    if (recentHistory.isNotEmpty()) {
+                        TextButton(
+                            onClick = onGoToHistory,
+                            modifier = Modifier.testTag("see_all_history_button")
                         ) {
+                            Text(stringResource(R.string.home_recent_see_all))
+                            Spacer(Modifier.width(4.dp))
                             Icon(
-                                imageVector = Icons.Rounded.Bolt,
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.home_empty_recent),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
-        } else {
-            items(recentHistory.take(4), key = { it.id + it.timestampMillis }) { record ->
-                RecentTransferRow(record = record)
+
+            if (recentHistory.isEmpty()) {
+                item(key = "recent_empty") {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.home_empty_recent),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(recentHistory.take(4), key = { it.id + it.timestampMillis }) { record ->
+                    RecentTransferRow(record = record)
+                }
             }
         }
     }
@@ -449,79 +577,211 @@ fun HomeScreen(
             onDismiss = { showAppsDialog = false }
         )
     }
+
+    if (showProfileViewer) {
+        ProfilePhotoViewerDialog(
+            deviceName = deviceNickname,
+            localPhotoPath = profilePhotoPath,
+            allowDownload = allowProfileDownload,
+            isOwnProfile = true,
+            onToggleAllowDownload = onSetAllowProfileDownload,
+            onChangePhoto = {
+                profilePhotoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onDownloadPhoto = onDownloadOwnProfilePhoto,
+            onDismiss = { showProfileViewer = false }
+        )
+    }
+
+    if (showCustomizeDialog) {
+        ButtonCustomizationDialog(
+            config = normalizedAppearance,
+            hasBackgroundPhoto = bgFile != null,
+            onUpdateConfig = onUpdateButtonAppearance,
+            onPickBackgroundPhoto = {
+                backgroundPhotoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onClearBackgroundPhoto = onClearBackgroundPhoto,
+            onResetConfig = onResetButtonAppearance,
+            onDismiss = { showCustomizeDialog = false }
+        )
+    }
+}
+
+private fun resolvePrimaryGradient(
+    preset: ButtonColorPreset,
+    isSend: Boolean
+): List<Color> {
+    return when (preset) {
+        ButtonColorPreset.DEFAULT -> if (isSend) {
+            listOf(Color(0xFF0091B5), Color(0xFF00D2EB))
+        } else {
+            listOf(Color(0xFF009458), Color(0xFF00D67D))
+        }
+        ButtonColorPreset.CYAN -> if (isSend) {
+            listOf(Color(0xFF00779E), Color(0xFF00C9E4))
+        } else {
+            listOf(Color(0xFF00607A), Color(0xFF19B5C9))
+        }
+        ButtonColorPreset.EMERALD -> if (isSend) {
+            listOf(Color(0xFF058A52), Color(0xFF10D580))
+        } else {
+            listOf(Color(0xFF0D7A5F), Color(0xFF2DD4BF))
+        }
+        ButtonColorPreset.VIOLET -> if (isSend) {
+            listOf(Color(0xFF6D28D9), Color(0xFFA78BFA))
+        } else {
+            listOf(Color(0xFF4F46E5), Color(0xFF818CF8))
+        }
+        ButtonColorPreset.CORAL -> if (isSend) {
+            listOf(Color(0xFFC2410C), Color(0xFFFB7185))
+        } else {
+            listOf(Color(0xFFB91C1C), Color(0xFFF97316))
+        }
+        ButtonColorPreset.AMBER -> if (isSend) {
+            listOf(Color(0xFFB45309), Color(0xFFFBBF24))
+        } else {
+            listOf(Color(0xFFD97706), Color(0xFFF59E0B))
+        }
+        ButtonColorPreset.ROYAL_BLUE -> if (isSend) {
+            listOf(Color(0xFF1D4ED8), Color(0xFF60A5FA))
+        } else {
+            listOf(Color(0xFF1E40AF), Color(0xFF38BDF8))
+        }
+        ButtonColorPreset.ROSE -> if (isSend) {
+            listOf(Color(0xFFBE185D), Color(0xFFF472B6))
+        } else {
+            listOf(Color(0xFF9D174D), Color(0xFFE879F9))
+        }
+    }
+}
+
+private fun resolveBridgeAccentPair(
+    preset: ButtonColorPreset,
+    defaultFirst: Color,
+    defaultSecond: Color
+): Pair<Color, Color> {
+    return when (preset) {
+        ButtonColorPreset.DEFAULT -> defaultFirst to defaultSecond
+        ButtonColorPreset.CYAN -> Color(0xFF00B8D9) to Color(0xFF38BDF8)
+        ButtonColorPreset.EMERALD -> Color(0xFF00C474) to Color(0xFF14B8A6)
+        ButtonColorPreset.VIOLET -> Color(0xFF8B5CF6) to Color(0xFF6366F1)
+        ButtonColorPreset.CORAL -> Color(0xFFF97316) to Color(0xFFEF4444)
+        ButtonColorPreset.AMBER -> Color(0xFFF59E0B) to Color(0xFFEAB308)
+        ButtonColorPreset.ROYAL_BLUE -> Color(0xFF3B82F6) to Color(0xFF0EA5E9)
+        ButtonColorPreset.ROSE -> Color(0xFFEC4899) to Color(0xFFD946EF)
+    }
 }
 
 @Composable
-private fun HeroTransferBanner(deviceNickname: String) {
+private fun HeroTransferBanner(
+    deviceNickname: String,
+    profilePhotoPath: String?,
+    onClickProfile: () -> Unit,
+    onOpenCustomize: () -> Unit
+) {
     Card(
         shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
-            .height(158.dp),
+            .heightIn(min = 152.dp)
+            .wrapContentHeight(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1330))
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             Image(
                 painter = painterResource(id = R.drawable.img_hero_banner),
                 contentDescription = stringResource(R.string.app_tagline),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                Color(0xD9070D1F),
-                                Color(0x99070D1F),
-                                Color(0x4D070D1F)
+                                Color(0xE0070D1F),
+                                Color(0xA6070D1F),
+                                Color(0x66070D1F)
                             )
                         )
                     )
             )
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF00E5FF).copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.45f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ProfileAvatarBadge(
+                        deviceName = deviceNickname,
+                        localPhotoPath = profilePhotoPath,
+                        size = 72.dp,
+                        borderColor = ElectricCyan,
+                        onClick = onClickProfile,
+                        modifier = Modifier.testTag("home_profile_avatar")
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Smartphone,
-                            contentDescription = null,
-                            tint = ElectricCyan,
-                            modifier = Modifier.size(14.dp)
+                        Text(
+                            text = deviceNickname,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("home_device_name_text")
                         )
                         Text(
-                            text = stringResource(R.string.home_device_badge, deviceNickname),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = stringResource(R.string.profile_tap_to_view),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ElectricCyan,
+                            modifier = Modifier.clickable(onClick = onClickProfile)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onOpenCustomize,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .testTag("home_customize_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = stringResource(R.string.customize_title),
+                            tint = Color.White
                         )
                     }
                 }
 
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE2E8F0)
                     )
                     Text(
                         text = stringResource(R.string.app_tagline),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFD6E4FF)
+                        color = Color(0xFFCBD5E1),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -535,54 +795,132 @@ private fun PrimaryActionTile(
     subtitle: String,
     icon: ImageVector,
     gradientColors: List<Color>,
+    sizeOption: ButtonSizeOption,
+    shapeOption: ButtonShapeOption,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isCircle = shapeOption == ButtonShapeOption.CIRCLE
+    val tileShape: Shape = shapeOption.toComposeShape(isCompact = false)
+    val minHeight: Dp = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 108.dp
+        ButtonSizeOption.MEDIUM -> 128.dp
+        ButtonSizeOption.LARGE -> 152.dp
+    }
+    val innerPadding: Dp = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 12.dp
+        ButtonSizeOption.MEDIUM -> 15.dp
+        ButtonSizeOption.LARGE -> 18.dp
+    }
+    val iconBoxSize: Dp = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 34.dp
+        ButtonSizeOption.MEDIUM -> 40.dp
+        ButtonSizeOption.LARGE -> 46.dp
+    }
+
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = tileShape,
         shadowElevation = 6.dp,
         modifier = modifier
-            .height(126.dp)
-            .clip(MaterialTheme.shapes.large)
+            .then(
+                if (isCircle) {
+                    Modifier.aspectRatio(1f, matchHeightConstraintsFirst = false)
+                } else {
+                    Modifier.heightIn(min = minHeight)
+                }
+            )
+            .clip(tileShape)
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.linearGradient(gradientColors))
-                .padding(16.dp)
+                .padding(horizontal = innerPadding, vertical = innerPadding)
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center
+            if (isCircle) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column {
+                    Box(
+                        modifier = Modifier
+                            .size(iconBoxSize)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = Color.White,
+                            modifier = Modifier.size(iconBoxSize * 0.56f)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.88f),
-                        maxLines = 1,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.9f),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(iconBoxSize)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = Color.White,
+                            modifier = Modifier.size(iconBoxSize * 0.56f)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = title,
+                            style = when (sizeOption) {
+                                ButtonSizeOption.SMALL -> MaterialTheme.typography.titleMedium
+                                ButtonSizeOption.MEDIUM -> MaterialTheme.typography.titleLarge
+                                ButtonSizeOption.LARGE -> MaterialTheme.typography.headlineSmall
+                            },
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.92f),
+                            lineHeight = 16.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -594,47 +932,81 @@ private fun CompactDualBridgeTile(
     title: String,
     icon: ImageVector,
     accent: Color,
+    sizeOption: ButtonSizeOption,
+    shapeOption: ButtonShapeOption,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tileShape = shapeOption.toComposeShape(isCompact = true)
+    val minHeight = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 52.dp
+        ButtonSizeOption.MEDIUM -> 60.dp
+        ButtonSizeOption.LARGE -> 70.dp
+    }
+    val verticalPad = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 8.dp
+        ButtonSizeOption.MEDIUM -> 10.dp
+        ButtonSizeOption.LARGE -> 13.dp
+    }
+    val iconBox = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 28.dp
+        ButtonSizeOption.MEDIUM -> 32.dp
+        ButtonSizeOption.LARGE -> 38.dp
+    }
+
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = accent.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
+        shape = tileShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.52f)),
         modifier = modifier
-            .height(54.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .heightIn(min = minHeight)
+            .clip(tileShape)
             .clickable(onClick = onClick)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .background(accent.copy(alpha = 0.14f))
+                .padding(horizontal = 11.dp, vertical = verticalPad),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(accent.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
+                Box(
+                    modifier = Modifier
+                        .size(iconBox)
+                        .clip(
+                            if (shapeOption == ButtonShapeOption.CIRCLE) CircleShape
+                            else RoundedCornerShape(8.dp)
+                        )
+                        .background(accent.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = accent,
+                        modifier = Modifier.size(iconBox * 0.58f)
+                    )
+                }
+                Text(
+                    text = title,
+                    style = when (sizeOption) {
+                        ButtonSizeOption.SMALL -> MaterialTheme.typography.labelMedium
+                        ButtonSizeOption.MEDIUM -> MaterialTheme.typography.labelLarge
+                        ButtonSizeOption.LARGE -> MaterialTheme.typography.titleSmall
+                    },
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -644,27 +1016,52 @@ private fun QuickPickChip(
     label: String,
     icon: ImageVector,
     accent: Color,
+    sizeOption: ButtonSizeOption,
+    shapeOption: ButtonShapeOption,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val chipShape = shapeOption.toComposeShape(isCompact = true)
+    val minHeight = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 50.dp
+        ButtonSizeOption.MEDIUM -> 58.dp
+        ButtonSizeOption.LARGE -> 68.dp
+    }
+    val verticalPad = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 10.dp
+        ButtonSizeOption.MEDIUM -> 12.dp
+        ButtonSizeOption.LARGE -> 15.dp
+    }
+    val iconSize = when (sizeOption) {
+        ButtonSizeOption.SMALL -> 30.dp
+        ButtonSizeOption.MEDIUM -> 34.dp
+        ButtonSizeOption.LARGE -> 40.dp
+    }
+
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
+        shape = chipShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(MaterialTheme.shapes.medium)
+            .heightIn(min = minHeight)
+            .clip(chipShape)
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = verticalPad),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(iconSize)
+                    .clip(
+                        if (shapeOption == ButtonShapeOption.CIRCLE) CircleShape
+                        else RoundedCornerShape(10.dp)
+                    )
                     .background(accent.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -672,15 +1069,21 @@ private fun QuickPickChip(
                     imageVector = icon,
                     contentDescription = label,
                     tint = accent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(iconSize * 0.54f)
                 )
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = when (sizeOption) {
+                    ButtonSizeOption.SMALL -> MaterialTheme.typography.labelMedium
+                    ButtonSizeOption.MEDIUM -> MaterialTheme.typography.labelLarge
+                    ButtonSizeOption.LARGE -> MaterialTheme.typography.titleSmall
+                },
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -697,7 +1100,7 @@ private fun QueuedFilesCard(
     val totalSize = queuedFiles.sumOf { it.sizeBytes }
     Card(
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f)),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -830,7 +1233,7 @@ private fun RecentTransferRow(record: TransferHistoryRecord) {
     val context = LocalContext.current
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {

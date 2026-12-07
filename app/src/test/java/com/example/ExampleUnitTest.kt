@@ -223,4 +223,44 @@ class ExampleUnitTest {
         val decoded = TransferProtocol.json.decodeFromString<com.example.model.NfcExchangePayload>(encoded)
         assertEquals(nfcPayload, decoded)
     }
+
+    @Test
+    fun `button appearance config serialization and section reordering work`() {
+        val defaultCfg = com.example.model.ButtonAppearanceConfig()
+        assertEquals(5, defaultCfg.sectionOrder.size)
+        assertEquals(com.example.model.HomeSectionId.PRIMARY_TRANSFER, defaultCfg.sectionOrder.first())
+
+        val moved = defaultCfg.moveSection(com.example.model.HomeSectionId.NFC_TRANSFER, -1)
+            .copy(
+                size = com.example.model.ButtonSizeOption.LARGE,
+                shape = com.example.model.ButtonShapeOption.CIRCLE,
+                colorPreset = com.example.model.ButtonColorPreset.EMERALD
+            )
+        assertEquals(com.example.model.HomeSectionId.NFC_TRANSFER, moved.sectionOrder[2])
+        assertEquals(com.example.model.HomeSectionId.BRIDGE_SHAREME, moved.sectionOrder[3])
+
+        val encoded = TransferProtocol.json.encodeToString(moved)
+        val decoded = TransferProtocol.json.decodeFromString<com.example.model.ButtonAppearanceConfig>(encoded)
+        assertEquals(moved, decoded)
+    }
+
+    @Test
+    fun `wire handshake preserves backward compatibility and profile download permission`() {
+        val legacyJson = """{"deviceName":"LegacyPhone","role":"SENDER","protocolVersion":2,"sessionId":"s1","laneIndex":0}"""
+        val decodedLegacy = TransferProtocol.json.decodeFromString<WireHandshake>(legacyJson)
+        assertEquals("LegacyPhone", decodedLegacy.deviceName)
+        assertTrue(decodedLegacy.allowProfileDownload)
+        assertNull(decodedLegacy.profilePhotoBase64)
+
+        val restricted = WireHandshake(
+            deviceName = "MyPhone",
+            role = "RECEIVER",
+            allowProfileDownload = false,
+            profilePhotoBase64 = "abc123=="
+        )
+        val encoded = TransferProtocol.json.encodeToString(restricted)
+        val decoded = TransferProtocol.json.decodeFromString<WireHandshake>(encoded)
+        assertFalse(decoded.allowProfileDownload)
+        assertEquals("abc123==", decoded.profilePhotoBase64)
+    }
 }

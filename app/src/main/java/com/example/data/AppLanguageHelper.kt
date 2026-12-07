@@ -136,7 +136,12 @@ object AppLanguageHelper {
         return runCatching {
             val locale = resolveLocale(tag)
             val config = Configuration(base.resources.configuration)
-            config.setLocale(locale)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                config.setLocales(android.os.LocaleList(locale))
+            } else {
+                @Suppress("DEPRECATION")
+                config.setLocale(locale)
+            }
             config.setLayoutDirection(locale)
             val resContext = base.createConfigurationContext(config)
             // Keep ContextWrapper -> base chain intact so Activity/ActivityResultRegistryOwner stay resolvable!
