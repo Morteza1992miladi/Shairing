@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimpleShare</string>
+    <string name="app_tagline">העברת קבצים מהירה במיוחד בין מכשירים ללא אינטרנט</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">בית</string>
+    <string name="nav_radar">חיבור</string>
+    <string name="nav_history">קבצים</string>
+    <string name="nav_settings">הגדרות</string>
+
+    <!-- Home Screen -->
+    <string name="home_device_badge">המכשיר שלך: %1$s</string>
+    <string name="home_send_title">שליחת קבצים</string>
+    <string name="home_send_subtitle">סרטים, סרטונים, תמונות וכל קובץ</string>
+    <string name="home_receive_title">קבלת קבצים</string>
+    <string name="home_receive_subtitle">מוכן לקבל ממכשיר קרוב</string>
+    <string name="home_quick_pick_header">בחירה מהירה לשליחה</string>
+    <string name="home_pick_media">גלריה (תמונות וסרטונים)</string>
+    <string name="home_pick_videos">סרטונים וסרטים</string>
+    <string name="home_pick_documents">מסמכים וקבצים</string>
+    <string name="home_pick_any">מנהל קבצים</string>
+    <string name="home_pick_apps">אפליקציות</string>
+    <string name="send_sheet_title">בחר מקור קבצים</string>
+    <string name="send_sheet_subtitle">בחר מהגלריה, ממנהל הקבצים או מהאפליקציות המותקנות</string>
+    <string name="send_sheet_gallery_desc">צפה ישירות בתמונות ובסרטונים</string>
+    <string name="send_sheet_file_manager_desc">עיין בתיקיות, הורדות, מסמכים וקבצי APK</string>
+    <string name="send_sheet_apps_desc">שלח חבילות APK של אפליקציות מותקנות</string>
+    <string name="send_sheet_resume_queue">המשך ושלח %1$d קבצים בתור</string>
+    <string name="apps_picker_title">בחירת אפליקציות</string>
+    <string name="apps_picker_tab_installed">מותקנות (%1$d)</string>
+    <string name="apps_picker_tab_packages">חבילות APK</string>
+    <string name="apps_picker_search_hint">חפש שם אפליקציה…</string>
+    <string name="apps_picker_send_count">שלח (%1$d)</string>
+    <string name="apps_picker_empty">לא נמצאו אפליקציות</string>
+    <string name="apps_picker_packages_desc">פתח את מנהל הקבצים כדי לבחור קבצי APK שמורים</string>
+    <string name="apps_picker_open_files">בחר APK מהאחסון</string>
+    <string name="history_open_store">הצג ב-Google Play</string>
+    <string name="history_apk_saved_hint">קובץ APK נשמר בתיקיית הקבצים שבחרת</string>
+    <string name="home_queue_title">תור שליחה (%1$d קבצים)</string>
+    <string name="home_queue_clear">נקה הכל</string>
+    <string name="home_queue_send_cta">מצא מכשיר ושלח</string>
+    <string name="home_recent_header">העברות אחרונות</string>
+    <string name="home_recent_see_all">הצג הכל</string>
+    <string name="home_empty_recent">אין העברות עדיין. בחר את הקובץ הראשון שלך!</string>
+
+    <!-- Radar & Transfer Screen -->
+    <string name="radar_mode_send">שולח (שליחה)</string>
+    <string name="radar_mode_receive">מקבל (קבלה)</string>
+    <string name="radar_scanning">מחפש מכשירים קרובים…</string>
+    <string name="radar_waiting_sender">מוכן לקבלה… חבר את המכשיר השולח</string>
+    <string name="radar_scan_again">סרוק שוב</string>
+    <string name="radar_connect_ip_btn">חיבור לפי IP</string>
+    <string name="radar_permission_title">נדרשת הרשאת Wi-Fi Direct</string>
+    <string name="radar_permission_desc">אשר הרשאת מכשירים קרובים להעברה מהירה ללא אינטרנט.</string>
+    <string name="radar_permission_grant">הענק הרשאה</string>
+    <string name="radar_peers_found">נמצאו %1$d מכשירים</string>
+    <string name="radar_no_peers">לא נמצאו מכשירים. ודא ש-SimpleShare פתוח במצב קבלה במכשיר השני.</string>
+    <string name="radar_channel_p2p">Wi-Fi Direct</string>
+    <string name="radar_channel_lan">רשת מקומית / נקודה חמה</string>
+    <string name="radar_connecting">יוצר חיבור מהיר…</string>
+    <string name="radar_connected_to">מחובר אל %1$s</string>
+    <string name="radar_send_now">התחל לשלוח %1$d קבצים</string>
+    <string name="radar_pick_files_first">בחר קבצים לשליחה תחילה</string>
+    <string name="radar_disconnect">נתק</string>
+    <string name="radar_local_ip_info">ה-IP המקומי שלך: %1$s</string>
+    <string name="radar_wifi_direct_ready">Wi-Fi Direct פעיל וגלוי</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_ip_title">חיבור מהיר עם IP</string>
+    <string name="dialog_ip_subtitle">אם שני המכשירים באותה רשת Wi-Fi או נקודה חמה, הזן את כתובת ה-IP המוצגת במקבל.</string>
+    <string name="dialog_ip_hint">לדוגמה: 192.168.43.1</string>
+    <string name="dialog_ip_connect">התחבר</string>
+    <string name="dialog_cancel">ביטול</string>
+
+    <!-- QR Code Pairing -->
+    <string name="radar_scan_qr_btn">סרוק קוד QR</string>
+    <string name="radar_qr_title">סרוק כדי להתחבר</string>
+    <string name="radar_qr_receiver_hint">בקש מהשולח לפתוח את מצב השליחה ולסרוק את קוד ה-QR שלך</string>
+    <string name="radar_qr_waiting_ready">מכין קוד QR לחיבור…</string>
+    <string name="radar_qr_scanner_title">סרוק קוד QR לחיבור</string>
+    <string name="radar_qr_scanner_hint">בקש מהמקבל לפתוח את מצב הקבלה וסרוק את קוד ה-QR שעל המסך שלו</string>
+    <string name="radar_qr_invalid">קוד ה-QR אינו שייך ל-SimpleShare</string>
+    <string name="radar_camera_permission_needed">נדרשת הרשאת מצלמה לסריקת קודי QR</string>
+    <string name="radar_qr_nearby_found">נמצאו %1$d מכשירים קרובים — הצג רשימה</string>
+
+    <!-- Active Transfer -->
+    <string name="transfer_sending">שולח…</string>
+    <string name="transfer_receiving">מקבל…</string>
+    <string name="transfer_completed">ההעברה הושלמה בהצלחה!</string>
+    <string name="transfer_failed">ההעברה נעצרה</string>
+    <string name="transfer_speed_label">מהירות נוכחית</string>
+    <string name="transfer_elapsed_label">זמן שחלף</string>
+    <string name="transfer_remaining_label">זמן נותר</string>
+    <string name="transfer_duration_total">משך העברה: %1$s</string>
+    <string name="transfer_files_progress">%1$d מתוך %2$d קבצים</string>
+    <string name="transfer_cancel_btn">בטל העברה</string>
+    <string name="transfer_done_btn">סיום</string>
+    <string name="transfer_turbo_badge">מצב טורבו (%1$d ערוצים מקבילים)</string>
+    <string name="transfer_band_5ghz">תדר 5GHz מהיר</string>
+    <string name="transfer_add_more_title">הוסף קבצים במהלך ההעברה</string>
+    <string name="transfer_add_more_subtitle">הוסף כמה קבצים שתרצה; הם נשלחים זה אחר זה</string>
+    <string name="transfer_add_while_receiving_subtitle">הוסף קבצים לתור לשליחה מיד לאחר סיום הקבלה</string>
+    <string name="transfer_next_queue_title">הבא בתור (%1$d קבצים)</string>
+    <string name="transfer_send_more_btn">שלח קבצים נוספים</string>
+    <string name="transfer_batch_sending_list">תור שליחה (%1$d)</string>
+    <string name="transfer_batch_receiving_list">תור קבלה (%1$d)</string>
+    <string name="transfer_status_waiting">בתור</string>
+    <string name="transfer_status_active">מעביר</string>
+    <string name="transfer_status_done">הושלם</string>
+    <string name="home_add_more_btn">הוסף קבצים</string>
+
+    <!-- History & Received Files -->
+    <string name="history_title">קבצים והיסטוריה</string>
+    <string name="history_tab_received">התקבלו</string>
+    <string name="history_tab_sent">נשלחו</string>
+    <string name="history_empty_received">אין קבצים שהתקבלו עדיין</string>
+    <string name="history_empty_sent">אין קבצים שנשלחו עדיין</string>
+    <string name="history_clear_all">נקה היסטוריה</string>
+    <string name="history_open_file">פתח</string>
+    <string name="history_share_file">שתף</string>
+    <string name="history_cannot_open">לא נמצאה אפליקציה לפתיחת קובץ זה</string>
+
+    <!-- Settings -->
+    <string name="settings_title">הגדרות</string>
+    <string name="settings_device_name_label">שם המכשיר שלך</string>
+    <string name="settings_device_name_save">שמור שם</string>
+    <string name="settings_nickname_saved_toast">שם המכשיר נשמר</string>
+    <string name="settings_theme_label">מראה האפליקציה</string>
+    <string name="settings_theme_system">מערכת</string>
+    <string name="settings_theme_dark">כהה</string>
+    <string name="settings_theme_light">בהיר</string>
+    <string name="settings_language_title">שפת האפליקציה</string>
+    <string name="settings_language_desc">שנה את השפה וכיוון התצוגה בכל האפליקציה</string>
+    <string name="settings_language_system">ברירת מחדל של המערכת</string>
+    <string name="settings_language_choose">בחר שפה</string>
+    <string name="language_picker_title">בחר שפת אפליקציה</string>
+    <string name="language_picker_search">חפש שפה…</string>
+    <string name="language_picker_empty">לא נמצאה שפה</string>
+    <string name="settings_storage_title">תיקיית קבצים שהתקבלו</string>
+    <string name="settings_storage_desc">4 תיקיות משנה (ویدیو, عکس, موزیک, فایل‌ها) נוצרות אוטומטית בתוך התיקייה שבחרת למיון קבצים שהתקבלו.</string>
+    <string name="settings_storage_pick_folder">בחר תיקייה במכשיר</string>
+    <string name="settings_storage_reset_default">אפס לברירת מחדל</string>
+    <string name="settings_storage_folder_name_label">שם התיקייה הראשית</string>
+    <string name="settings_storage_folder_name_hint">לדוגמה: SimpleShare</string>
+    <string name="settings_storage_save_folder">שמור וצור תיקיות</string>
+    <string name="settings_storage_saved_toast">תיקיית האחסון ותיקיות המשנה מוכנות</string>
+    <string name="settings_storage_current_location">נתיב נוכחי: %1$s</string>
+    <string name="settings_storage_default_location">תיקיית Download במכשיר</string>
+    <string name="settings_storage_subfolders_label">תיקיות משנה אוטומטיות בנתיב זה:</string>
+    <string name="settings_storage_subfolders_preview">ویدیو • عکس • موزیک • فایل‌ها</string>
+    <string name="settings_permissions_title">מצב הרשאות</string>
+    <string name="settings_perm_wifi_granted">הרשאת Wi-Fi Direct אושרה</string>
+    <string name="settings_perm_wifi_missing">נדרשת הרשאת Wi-Fi Direct</string>
+    <string name="settings_notification_title">התראת העברה ברקע</string>
+
+    <!-- Notification Channel -->
+    <string name="notif_channel_name">העברת קבצים מהירה</string>
+    <string name="notif_channel_desc">מציג התקדמות שליחה וקבלה ברקע</string>
+    <string name="notif_title_sending">שולח %1$s</string>
+    <string name="notif_title_receiving">מקבל %1$s</string>
+    <string name="notif_waiting">SimpleShare מוכן להעברה</string>
+
+    <!-- Localized Time, Labels & Errors -->
+    <string name="default_device_name">מכשיר Android</string>
+    <string name="default_peer_name">מכשיר מרוחק</string>
+    <string name="default_nearby_phone">מכשיר קרוב</string>
+    <string name="default_lan_phone">מכשיר ברשת</string>
+    <string name="share_file_chooser">שתף קובץ</string>
+    <string name="time_moments">מספר רגעים</string>
+    <string name="time_just_now">ממש עכשיו</string>
+    <string name="time_seconds_only">%1$d שנ׳</string>
+    <string name="time_minutes_seconds">%1$d דק׳ ו-%2$d שנ׳</string>
+    <string name="time_hours_minutes">%1$d שע׳ ו-%2$d דק׳</string>
+    <string name="time_hours_minutes_seconds">%1$d שע׳, %2$d דק׳ ו-%3$d שנ׳</string>
+    <string name="time_minutes_ago">לפני %1$d דק׳</string>
+    <string name="time_hours_ago">לפני %1$d שע׳</string>
+    <string name="time_days_ago">לפני %1$d ימים</string>
+    <string name="history_from_peer">מ-%1$s</string>
+    <string name="history_to_peer">אל %1$s</string>
+    <string name="files_count_summary">%1$d קבצים</string>
+    <string name="queued_extra_files">%1$s + %2$d נוספים • %3$s</string>
+    <string name="peer_status_available">מוכן לחיבור</string>
+    <string name="peer_status_invited">הוזמן</string>
+    <string name="peer_status_connected">מחובר</string>
+    <string name="peer_status_failed">נכשל</string>
+    <string name="peer_status_ready">זמין</string>
+    <string name="err_p2p_unsupported">Wi-Fi Direct אינו נתמך במכשיר זה (השתמש ברשת מקומית)</string>
+    <string name="err_p2p_busy">מערכת Wi-Fi Direct עסוקה זמנית</string>
+    <string name="err_p2p_connect_failed">חיבור Wi-Fi Direct נכשל (קוד %1$d)</string>
+    <string name="err_p2p_direct_connect_failed">חיבור Wi-Fi ישיר נכשל (קוד %1$d)</string>
+    <string name="err_qr_permission">הענק תחילה הרשאת מכשירים קרובים לחיבור QR</string>
+    <string name="err_qr_connect_failed">לא ניתן להתחבר אל %1$s</string>
+    <string name="err_connect_peer_first">התחבר תחילה למכשיר השני</string>
+    <string name="err_send_failed">שגיאה בשליחת קבצים</string>
+    <string name="err_tcp_connect_failed">לא ניתן להתחבר אל %1$s</string>
+    <string name="err_session_failed">שגיאה ביצירת הפעלה מהירה</string>
+    <string name="err_transfer_disconnected">החיבור נותק במהלך ההעברה</string>
+    <string name="err_transfer_cancelled">ההעברה בוטלה על ידי המשתמש</string>
+    <string name="err_create_received_file">שגיאה ביצירת הקובץ שהתקבל</string>
+    <string name="err_read_file">לא ניתן לקרוא את הקובץ %1$s</string>
+    <string name="err_eof_file">החיבור נסגר לפני סיום הקובץ</string>
+    <string name="err_eof_slice">החיבור אבד בעת קבלת מקטע קובץ</string>
+    <string name="err_invalid_protocol">פרוטוקול לא חוקי</string>
+    <string name="err_invalid_handshake">גודל הודעת handshake לא חוקי</string>
+    <string name="err_invalid_packet">גודל חבילה לא חוקי</string>
+</resources>

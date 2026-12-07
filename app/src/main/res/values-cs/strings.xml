@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimpleShare</string>
+    <string name="app_tagline">Ultrarychlý přenos souborů bez internetu</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Domů</string>
+    <string name="nav_radar">Připojit</string>
+    <string name="nav_history">Soubory</string>
+    <string name="nav_settings">Nastavení</string>
+
+    <!-- Home Screen -->
+    <string name="home_device_badge">Vaše zařízení: %1$s</string>
+    <string name="home_send_title">Odeslat soubory</string>
+    <string name="home_send_subtitle">Filmy, videa, fotky a jakékoli soubory</string>
+    <string name="home_receive_title">Přijmout soubory</string>
+    <string name="home_receive_subtitle">Připraveno k příjmu z blízkého zařízení</string>
+    <string name="home_quick_pick_header">Rychlý výběr k odeslání</string>
+    <string name="home_pick_media">Galerie (Fotky &amp; Videa)</string>
+    <string name="home_pick_videos">Videa &amp; Filmy</string>
+    <string name="home_pick_documents">Dokumenty &amp; Soubory</string>
+    <string name="home_pick_any">Správce souborů</string>
+    <string name="home_pick_apps">Aplikace</string>
+    <string name="send_sheet_title">Vybrat zdroj souborů</string>
+    <string name="send_sheet_subtitle">Vyberte z Galerie, Správce souborů nebo nainstalovaných aplikací</string>
+    <string name="send_sheet_gallery_desc">Procházet fotky a videa přímo</string>
+    <string name="send_sheet_file_manager_desc">Procházet složky, stažené soubory, dokumenty a APK</string>
+    <string name="send_sheet_apps_desc">Odeslat balíčky APK nainstalovaných aplikací</string>
+    <string name="send_sheet_resume_queue">Pokračovat &amp; odeslat %1$d souborů ve frontě</string>
+    <string name="apps_picker_title">Vybrat aplikace</string>
+    <string name="apps_picker_tab_installed">Nainstalované (%1$d)</string>
+    <string name="apps_picker_tab_packages">Balíčky APK</string>
+    <string name="apps_picker_search_hint">Hledat název aplikace…</string>
+    <string name="apps_picker_send_count">Odeslat (%1$d)</string>
+    <string name="apps_picker_empty">Nebyly nalezeny žádné aplikace</string>
+    <string name="apps_picker_packages_desc">Otevřete Správce souborů a vyberte uložené APK soubory</string>
+    <string name="apps_picker_open_files">Vybrat APK z úložiště</string>
+    <string name="history_open_store">Zobrazit na Google Play</string>
+    <string name="history_apk_saved_hint">APK uloženo do zvolené složky souborů</string>
+    <string name="home_queue_title">Fronta k odeslání (%1$d souborů)</string>
+    <string name="home_queue_clear">Vymazat vše</string>
+    <string name="home_queue_send_cta">Najít zařízení &amp; odeslat</string>
+    <string name="home_recent_header">Nedávné přenosy</string>
+    <string name="home_recent_see_all">Zobrazit vše</string>
+    <string name="home_empty_recent">Zatím žádné přenosy. Vyberte svůj první soubor!</string>
+
+    <!-- Radar & Transfer Screen -->
+    <string name="radar_mode_send">Odesílatel (Odeslat)</string>
+    <string name="radar_mode_receive">Příjemce (Přijmout)</string>
+    <string name="radar_scanning">Hledání blízkých zařízení…</string>
+    <string name="radar_waiting_sender">Připraveno k příjmu… Připojte odesílatele</string>
+    <string name="radar_scan_again">Hledat znovu</string>
+    <string name="radar_connect_ip_btn">Připojit přes IP</string>
+    <string name="radar_permission_title">Vyžadováno oprávnění Wi-Fi Direct</string>
+    <string name="radar_permission_desc">Udělte oprávnění pro blízká zařízení pro vysokorychlostní přenos bez internetu.</string>
+    <string name="radar_permission_grant">Udělit oprávnění</string>
+    <string name="radar_peers_found">Nalezeno %1$d zařízení</string>
+    <string name="radar_no_peers">Nenalezena žádná zařízení. Ujistěte se, že je SimpleShare na druhém zařízení v režimu Přijmout.</string>
+    <string name="radar_channel_p2p">Wi-Fi Direct</string>
+    <string name="radar_channel_lan">Místní síť / Hotspot</string>
+    <string name="radar_connecting">Navazování rychlého spojení…</string>
+    <string name="radar_connected_to">Připojeno k %1$s</string>
+    <string name="radar_send_now">Začít odesílat %1$d souborů</string>
+    <string name="radar_pick_files_first">Nejprve vyberte soubory k odeslání</string>
+    <string name="radar_disconnect">Odpojit</string>
+    <string name="radar_local_ip_info">Vaše místní IP: %1$s</string>
+    <string name="radar_wifi_direct_ready">Wi-Fi Direct aktivní &amp; viditelné</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_ip_title">Rychlé připojení přes IP</string>
+    <string name="dialog_ip_subtitle">Pokud jsou obě zařízení na stejné Wi-Fi nebo Hotspotu, zadejte IP zobrazenou na příjemci.</string>
+    <string name="dialog_ip_hint">Příklad: 192.168.43.1</string>
+    <string name="dialog_ip_connect">Připojit</string>
+    <string name="dialog_cancel">Zrušit</string>
+
+    <!-- QR Code Pairing -->
+    <string name="radar_scan_qr_btn">Skenovat QR kód</string>
+    <string name="radar_qr_title">Naskenujte pro připojení</string>
+    <string name="radar_qr_receiver_hint">Požádejte odesílatele, aby otevřel režim Odeslat a naskenoval váš QR kód</string>
+    <string name="radar_qr_waiting_ready">Příprava QR kódu pro připojení…</string>
+    <string name="radar_qr_scanner_title">Skenovat QR kód pro připojení</string>
+    <string name="radar_qr_scanner_hint">Požádejte příjemce o otevření režimu Přijmout a naskenujte jeho QR kód</string>
+    <string name="radar_qr_invalid">QR kód nepatří aplikaci SimpleShare</string>
+    <string name="radar_camera_permission_needed">Pro skenování QR kódů je vyžadováno oprávnění fotoaparátu</string>
+    <string name="radar_qr_nearby_found">Nalezeno %1$d blízkých zařízení — zobrazit seznam</string>
+
+    <!-- Active Transfer -->
+    <string name="transfer_sending">Odesílání…</string>
+    <string name="transfer_receiving">Přijímání…</string>
+    <string name="transfer_completed">Přenos byl úspěšně dokončen!</string>
+    <string name="transfer_failed">Přenos zastaven</string>
+    <string name="transfer_speed_label">Aktuální rychlost</string>
+    <string name="transfer_elapsed_label">Uplynulý čas</string>
+    <string name="transfer_remaining_label">Zbývající čas</string>
+    <string name="transfer_duration_total">Doba přenosu: %1$s</string>
+    <string name="transfer_files_progress">%1$d z %2$d souborů</string>
+    <string name="transfer_cancel_btn">Zrušit přenos</string>
+    <string name="transfer_done_btn">Hotovo</string>
+    <string name="transfer_turbo_badge">Turbo režim (%1$d paralelní kanály)</string>
+    <string name="transfer_band_5ghz">Vysokorychlostní pásmo 5GHz</string>
+    <string name="transfer_add_more_title">Přidat soubory během přenosu</string>
+    <string name="transfer_add_more_subtitle">Přidejte libovolný počet souborů; odešlou se postupně za sebou</string>
+    <string name="transfer_add_while_receiving_subtitle">Zařaďte soubory do fronty pro odeslání hned po příjmu</string>
+    <string name="transfer_next_queue_title">Další ve frontě (%1$d souborů)</string>
+    <string name="transfer_send_more_btn">Odeslat další soubory</string>
+    <string name="transfer_batch_sending_list">Fronta odesílání (%1$d)</string>
+    <string name="transfer_batch_receiving_list">Fronta příjmu (%1$d)</string>
+    <string name="transfer_status_waiting">Ve frontě</string>
+    <string name="transfer_status_active">Přenáší se</string>
+    <string name="transfer_status_done">Hotovo</string>
+    <string name="home_add_more_btn">Přidat soubory</string>
+
+    <!-- History & Received Files -->
+    <string name="history_title">Soubory &amp; Historie</string>
+    <string name="history_tab_received">Přijaté</string>
+    <string name="history_tab_sent">Odeslané</string>
+    <string name="history_empty_received">Zatím žádné přijaté soubory</string>
+    <string name="history_empty_sent">Zatím žádné odeslané soubory</string>
+    <string name="history_clear_all">Vymazat historii</string>
+    <string name="history_open_file">Otevřít</string>
+    <string name="history_share_file">Sdílet</string>
+    <string name="history_cannot_open">Nebyla nalezena aplikace pro otevření souboru</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Nastavení</string>
+    <string name="settings_device_name_label">Název vašeho zařízení</string>
+    <string name="settings_device_name_save">Uložit název</string>
+    <string name="settings_nickname_saved_toast">Název zařízení uložen</string>
+    <string name="settings_theme_label">Vzhled aplikace</string>
+    <string name="settings_theme_system">Systémový</string>
+    <string name="settings_theme_dark">Tmavý</string>
+    <string name="settings_theme_light">Světlý</string>
+    <string name="settings_language_title">Jazyk aplikace</string>
+    <string name="settings_language_desc">Změnit jazyk a směr rozvržení v celé aplikaci</string>
+    <string name="settings_language_system">Výchozí systémový</string>
+    <string name="settings_language_choose">Vybrat jazyk</string>
+    <string name="language_picker_title">Vyberte jazyk aplikace</string>
+    <string name="language_picker_search">Hledat jazyk…</string>
+    <string name="language_picker_empty">Jazyk nenalezen</string>
+    <string name="settings_storage_title">Složka přijatých souborů</string>
+    <string name="settings_storage_desc">4 podsložky (ویدیو, عکس, موزیک, فایل‌ها) se automaticky vytvoří ve vybrané složce pro třídění přijatých souborů.</string>
+    <string name="settings_storage_pick_folder">Vybrat složku v zařízení</string>
+    <string name="settings_storage_reset_default">Obnovit výchozí</string>
+    <string name="settings_storage_folder_name_label">Název hlavní složky</string>
+    <string name="settings_storage_folder_name_hint">např. SimpleShare</string>
+    <string name="settings_storage_save_folder">Uložit &amp; vytvořit složky</string>
+    <string name="settings_storage_saved_toast">Složka úložiště a podsložky jsou připraveny</string>
+    <string name="settings_storage_current_location">Aktuální cesta: %1$s</string>
+    <string name="settings_storage_default_location">Složka Download zařízení</string>
+    <string name="settings_storage_subfolders_label">Automatické podsložky v této složce:</string>
+    <string name="settings_storage_subfolders_preview">ویدیو • عکس • موزیک • فایل‌ها</string>
+    <string name="settings_permissions_title">Stav oprávnění</string>
+    <string name="settings_perm_wifi_granted">Oprávnění Wi-Fi Direct uděleno</string>
+    <string name="settings_perm_wifi_missing">Vyžadováno oprávnění Wi-Fi Direct</string>
+    <string name="settings_notification_title">Oznámení přenosu na pozadí</string>
+
+    <!-- Notification Channel -->
+    <string name="notif_channel_name">Vysokorychlostní přenos souborů</string>
+    <string name="notif_channel_desc">Zobrazuje průběh odesílání a příjmu na pozadí</string>
+    <string name="notif_title_sending">Odesílání %1$s</string>
+    <string name="notif_title_receiving">Přijímání %1$s</string>
+    <string name="notif_waiting">SimpleShare je připraven k přenosu</string>
+
+    <!-- Localized Time, Labels & Errors -->
+    <string name="default_device_name">Zařízení Android</string>
+    <string name="default_peer_name">Vzdálené zařízení</string>
+    <string name="default_nearby_phone">Blízké zařízení</string>
+    <string name="default_lan_phone">Síťové zařízení</string>
+    <string name="share_file_chooser">Sdílet soubor</string>
+    <string name="time_moments">Pár okamžiků</string>
+    <string name="time_just_now">Právě teď</string>
+    <string name="time_seconds_only">%1$d s</string>
+    <string name="time_minutes_seconds">%1$d min %2$d s</string>
+    <string name="time_hours_minutes">%1$d hod %2$d min</string>
+    <string name="time_hours_minutes_seconds">%1$d hod %2$d min %3$d s</string>
+    <string name="time_minutes_ago">Před %1$d min</string>
+    <string name="time_hours_ago">Před %1$d hod</string>
+    <string name="time_days_ago">Před %1$d dny</string>
+    <string name="history_from_peer">Od %1$s</string>
+    <string name="history_to_peer">Pro %1$s</string>
+    <string name="files_count_summary">%1$d souborů</string>
+    <string name="queued_extra_files">%1$s + %2$d dalších • %3$s</string>
+    <string name="peer_status_available">Připraveno k připojení</string>
+    <string name="peer_status_invited">Pozváno</string>
+    <string name="peer_status_connected">Připojeno</string>
+    <string name="peer_status_failed">Selhalo</string>
+    <string name="peer_status_ready">Dostupné</string>
+    <string name="err_p2p_unsupported">Wi-Fi Direct není na tomto zařízení podporováno (použijte místní síť)</string>
+    <string name="err_p2p_busy">Systém Wi-Fi Direct je dočasně zaneprázdněn</string>
+    <string name="err_p2p_connect_failed">Připojení Wi-Fi Direct selhalo (kód %1$d)</string>
+    <string name="err_p2p_direct_connect_failed">Přímé Wi-Fi připojení selhalo (kód %1$d)</string>
+    <string name="err_qr_permission">Pro QR připojení nejprve udělte oprávnění blízkých zařízení</string>
+    <string name="err_qr_connect_failed">Nelze se připojit k %1$s</string>
+    <string name="err_connect_peer_first">Nejprve se připojte k druhému zařízení</string>
+    <string name="err_send_failed">Chyba při odesílání souborů</string>
+    <string name="err_tcp_connect_failed">Nelze se připojit k %1$s</string>
+    <string name="err_session_failed">Chyba při vytváření rychlé relace</string>
+    <string name="err_transfer_disconnected">Spojení bylo přerušeno během přenosu</string>
+    <string name="err_transfer_cancelled">Přenos zrušen uživatelem</string>
+    <string name="err_create_received_file">Chyba při vytváření přijatého souboru</string>
+    <string name="err_read_file">Nelze přečíst soubor %1$s</string>
+    <string name="err_eof_file">Spojení bylo ukončeno před dokončením souboru</string>
+    <string name="err_eof_slice">Spojení bylo ztraceno při příjmu části souboru</string>
+    <string name="err_invalid_protocol">Neplatný protokol</string>
+    <string name="err_invalid_handshake">Neplatná velikost handshake zprávy</string>
+    <string name="err_invalid_packet">Neplatná velikost paketu</string>
+</resources>

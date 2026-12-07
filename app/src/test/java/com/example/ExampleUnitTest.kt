@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.AppLanguageHelper
 import com.example.data.FileStorageHelper
 import com.example.model.FileCategory
 import com.example.model.SimpleShareQrPayload
@@ -14,9 +15,12 @@ import com.example.transfer.QrConnectionHelper
 import com.example.transfer.TransferProtocol
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class ExampleUnitTest {
 
@@ -168,5 +172,34 @@ class ExampleUnitTest {
         val encodedSlice = TransferProtocol.json.encodeToString(slice)
         val decodedSlice = TransferProtocol.json.decodeFromString<WireSliceHeader>(encodedSlice)
         assertEquals(slice, decodedSlice)
+    }
+
+    @Test
+    fun `received files map to all five SHAREit category subfolders`() {
+        assertEquals(5, FileStorageHelper.ALL_SUBFOLDERS.size)
+        assertEquals("اپلیکیشن", FileStorageHelper.subfolderForCategory(FileCategory.APP))
+        assertEquals("موزیک", FileStorageHelper.subfolderForCategory(FileCategory.AUDIO))
+        assertEquals("عکس", FileStorageHelper.subfolderForCategory(FileCategory.IMAGE))
+        assertEquals("ویدیوها", FileStorageHelper.subfolderForCategory(FileCategory.VIDEO))
+        assertEquals("فایل‌ها", FileStorageHelper.subfolderForCategory(FileCategory.DOCUMENT))
+        assertEquals("فایل‌ها", FileStorageHelper.subfolderForCategory(FileCategory.ARCHIVE))
+        assertEquals("فایل‌ها", FileStorageHelper.subfolderForCategory(FileCategory.OTHER))
+    }
+
+    @Test
+    fun `supported languages cover RTL LTR and locale lookup`() {
+        assertTrue(AppLanguageHelper.supportedLanguages.size >= 40)
+        listOf("fa", "ar", "ar-SA", "ar-EG", "ur", "ps", "ku", "he").forEach { tag ->
+            assertTrue("Expected RTL for $tag", AppLanguageHelper.isRtl(tag))
+        }
+        listOf("en", "en-GB", "ru", "zh-CN", "zh-TW", "ko", "ja", "tr", "fr", "de", "es").forEach { tag ->
+            assertFalse("Expected LTR for $tag", AppLanguageHelper.isRtl(tag))
+        }
+
+        assertEquals(Locale.SIMPLIFIED_CHINESE, AppLanguageHelper.resolveLocale("zh-CN"))
+        assertEquals(Locale.TRADITIONAL_CHINESE, AppLanguageHelper.resolveLocale("zh-TW"))
+        assertEquals("ru", AppLanguageHelper.resolveLocale("ru").language)
+        assertEquals("fa", AppLanguageHelper.findLanguage("unknown-xyz").tag)
+        assertEquals("ja", AppLanguageHelper.findLanguage("ja").tag)
     }
 }

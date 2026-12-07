@@ -11,10 +11,13 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import androidx.documentfile.provider.DocumentFile
+import com.example.R
 import com.example.model.FileCategory
 import com.example.model.SelectedFileItem
 import java.io.File
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.text.DecimalFormat
 import java.util.UUID
 import kotlin.math.roundToLong
@@ -37,6 +40,125 @@ data class SeekableIncomingDestination(
 object FileStorageHelper {
 
     private const val APP_FOLDER = "SimpleShare"
+
+    const val SUBFOLDER_APP = "اپلیکیشن"
+    const val SUBFOLDER_AUDIO = "موزیک"
+    const val SUBFOLDER_IMAGE = "عکس"
+    const val SUBFOLDER_VIDEO = "ویدیوها"
+    const val SUBFOLDER_FILES = "فایل‌ها"
+
+    val ALL_SUBFOLDERS: List<String> = listOf(
+        SUBFOLDER_APP,
+        SUBFOLDER_AUDIO,
+        SUBFOLDER_IMAGE,
+        SUBFOLDER_VIDEO,
+        SUBFOLDER_FILES
+    )
+
+    fun subfolderForCategory(category: FileCategory): String = when (category) {
+        FileCategory.APP -> SUBFOLDER_APP
+        FileCategory.AUDIO -> SUBFOLDER_AUDIO
+        FileCategory.IMAGE -> SUBFOLDER_IMAGE
+        FileCategory.VIDEO -> SUBFOLDER_VIDEO
+        FileCategory.DOCUMENT,
+        FileCategory.ARCHIVE,
+        FileCategory.OTHER -> SUBFOLDER_FILES
+    }
+
+    fun ensureCustomSubfolders(context: Context, config: StorageFolderConfig): Boolean {
+        if (!config.treeUriString.isNullOrBlank()) {
+            val targetDir = resolveTargetDocumentDir(context, config) ?: return false
+            ALL_SUBFOLDERS.forEach { sub ->
+                findOrCreateDirectory(targetDir, sub) ?: return false
+            }
+            return true
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val mainFolder = effectiveDefaultFolderName(config.folderName)
+            val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), mainFolder)
+            if (!baseDir.exists() && !baseDir.mkdirs()) return false
+            ALL_SUBFOLDERS.forEach { sub ->
+                val subDir = File(baseDir, sub)
+                if (!subDir.exists() && !subDir.mkdirs()) return false
+            }
+        }
+        return true
+    }
+
+    fun describeStorageLocation(context: Context, config: StorageFolderConfig): String {
+        val localizedCtx = AppLanguageHelper.createLocalizedContext(context)
+        if (!config.treeUriString.isNullOrBlank()) {
+            val uri = runCatching { Uri.parse(config.treeUriString) }.getOrNull()
+            val docName = uri?.let { runCatching { DocumentFile.fromTreeUri(context, it)?.name }.getOrNull() }
+            val decodedSegment = uri?.lastPathSegment?.let { seg ->
+                val decoded = Uri.decode(seg)
+                decoded.substringAfter("primary:", decoded).substringAfter(':', decoded)
+            }?.takeIf { it.isNotBlank() }
+
+            val baseName = decodedSegment ?: docName ?: localizedCtx.getString(R.string.settings_storage_default_location)
+            val customSub = sanitizeFolderName(config.folderName)
+            return if (customSub.isNotBlank() && !baseName.endsWith("/$customSub") && baseName != customSub) {
+                "$baseName/$customSub"
+            } else {
+                baseName
+            }
+        }
+
+        val mainFolder = effectiveDefaultFolderName(config.folderName)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Download/$mainFolder"
+        } else {
+            "${localizedCtx.getString(R.string.settings_storage_default_location)}/$mainFolder"
+        }
+    }
+
+    private fun effectiveDefaultFolderName(raw: String): String {
+        val clean = sanitizeFolderName(raw)
+        return clean.ifBlank { APP_FOLDER }
+    }
+
+    private fun sanitizeFolderName(raw: String): String {
+        return raw.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+    }
+
+    private fun resolveTargetDocumentDir(context: Context, config: StorageFolderConfig): DocumentFile? {
+        val uriStr = config.treeUriString?.takeIf { it.isNotBlank() } ?: return null
+        val treeUri = runCatching { Uri.parse(uriStr) }.getOrNull() ?: return null
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        if (!root.exists() || !root.canWrite()) return null
+
+        val cleanSub = sanitizeFolderName(config.folderName)
+        if (cleanSub.isBlank() || root.name == cleanSub) {
+            return root
+        }
+        return findOrCreateDirectory(root, cleanSub) ?: root
+    }
+
+    private fun findOrCreateDirectory(parent: DocumentFile, name: String): DocumentFile? {
+        val existing = runCatching {
+            parent.listFiles().firstOrNull { it.isDirectory && it.name == name }
+        }.getOrNull()
+        if (existing != null) return existing
+        return runCatching { parent.createDirectory(name) }.getOrNull()
+    }
+
+    private fun uniqueDocumentName(dir: DocumentFile, name: String): String {
+        val existingNames = runCatching {
+            dir.listFiles().mapNotNull { it.name }.toSet()
+        }.getOrDefault(emptySet())
+        if (name !in existingNames) return name
+        val dotIdx = name.lastIndexOf('.')
+        val base = if (dotIdx > 0) name.substring(0, dotIdx) else name
+        val ext = if (dotIdx > 0) name.substring(dotIdx) else ""
+        var count = 1
+        var candidate = "${base}_$count$ext"
+        while (candidate in existingNames) {
+            count++
+            candidate = "${base}_$count$ext"
+        }
+        return candidate
+    }
 
     fun extractSharedUris(context: Context, intent: Intent?): List<Uri> {
         if (intent == null) return emptyList()
@@ -162,19 +284,90 @@ object FileStorageHelper {
         context: Context,
         rawFileName: String,
         mimeType: String,
-        category: FileCategory
+        category: FileCategory,
+        storageConfig: StorageFolderConfig = StorageFolderConfig()
     ): SeekableIncomingDestination? {
         val safeName = sanitizeFileName(rawFileName)
         val resolvedMime = mimeType.ifBlank { guessMimeTypeFromName(safeName) ?: "application/octet-stream" }
+        val subFolder = subfolderForCategory(category)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val (collection, relativeDir) = when (category) {
-                FileCategory.IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
-                FileCategory.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/$APP_FOLDER"
-                FileCategory.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MUSIC}/$APP_FOLDER"
-                else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/$APP_FOLDER"
+        // 1. Custom SAF folder chosen by user
+        if (!storageConfig.treeUriString.isNullOrBlank()) {
+            val targetDir = resolveTargetDocumentDir(context, storageConfig)
+            val subDir = targetDir?.let { findOrCreateDirectory(it, subFolder) }
+            if (subDir != null) {
+                val uniqueName = uniqueDocumentName(subDir, safeName)
+                val docFile = runCatching { subDir.createFile(resolvedMime, uniqueName) }.getOrNull()
+                if (docFile != null) {
+                    val resolver = context.contentResolver
+                    val directPfd = runCatching { resolver.openFileDescriptor(docFile.uri, "rw") }.getOrNull()
+                    if (directPfd != null) {
+                        val fos = java.io.FileOutputStream(directPfd.fileDescriptor)
+                        val channel = fos.channel
+                        if (runCatching { channel.position() }.isSuccess) {
+                            return SeekableIncomingDestination(
+                                uri = docFile.uri,
+                                pfd = directPfd,
+                                fileChannel = channel,
+                                finalizeFile = {
+                                    runCatching { fos.close() }
+                                    runCatching { directPfd.close() }
+                                },
+                                discardFile = {
+                                    runCatching { fos.close() }
+                                    runCatching { directPfd.close() }
+                                    runCatching { docFile.delete() }
+                                }
+                            )
+                        } else {
+                            runCatching { fos.close() }
+                            runCatching { directPfd.close() }
+                        }
+                    }
+
+                    // Staging fallback if provider doesn't support random-write PFD directly
+                    val stageDir = File(context.cacheDir, "saf_stage").apply { if (!exists()) mkdirs() }
+                    val stageFile = uniqueFile(stageDir, uniqueName)
+                    val raf = RandomAccessFile(stageFile, "rw")
+                    val stagePfd = android.os.ParcelFileDescriptor.open(
+                        stageFile,
+                        android.os.ParcelFileDescriptor.MODE_READ_WRITE
+                    )
+                    return SeekableIncomingDestination(
+                        uri = docFile.uri,
+                        pfd = stagePfd,
+                        fileChannel = raf.channel,
+                        finalizeFile = {
+                            runCatching { raf.close() }
+                            runCatching { stagePfd.close() }
+                            var copied = false
+                            runCatching {
+                                resolver.openOutputStream(docFile.uri)?.use { out ->
+                                    stageFile.inputStream().use { input -> input.copyTo(out) }
+                                    out.flush()
+                                    copied = true
+                                }
+                            }
+                            runCatching { stageFile.delete() }
+                            if (!copied) {
+                                runCatching { docFile.delete() }
+                            }
+                        },
+                        discardFile = {
+                            runCatching { raf.close() }
+                            runCatching { stagePfd.close() }
+                            runCatching { stageFile.delete() }
+                            runCatching { docFile.delete() }
+                        }
+                    )
+                }
             }
+        }
 
+        // 2. Unified MediaStore Download/<FolderName>/<Subfolder> on Android 10+
+        val mainFolder = effectiveDefaultFolderName(storageConfig.folderName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/$mainFolder/$subFolder"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
                 put(MediaStore.MediaColumns.MIME_TYPE, resolvedMime)
@@ -183,7 +376,7 @@ object FileStorageHelper {
             }
 
             val resolver = context.contentResolver
-            val insertedUri = resolver.insert(collection, values)
+            val insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             if (insertedUri != null) {
                 val pfd = runCatching { resolver.openFileDescriptor(insertedUri, "rw") }.getOrNull()
                 if (pfd != null) {
@@ -215,10 +408,11 @@ object FileStorageHelper {
             return null
         }
 
-        val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APP_FOLDER)
+        // 3. Fallback for API 24-28
+        val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "$mainFolder/$subFolder")
         if (!baseDir.exists()) baseDir.mkdirs()
         val targetFile = uniqueFile(baseDir, safeName)
-        val raf = java.io.RandomAccessFile(targetFile, "rw")
+        val raf = RandomAccessFile(targetFile, "rw")
         val pfd = android.os.ParcelFileDescriptor.open(targetFile, android.os.ParcelFileDescriptor.MODE_READ_WRITE)
         val contentUri = FileProvider.getUriForFile(
             context,
@@ -245,19 +439,40 @@ object FileStorageHelper {
         context: Context,
         rawFileName: String,
         mimeType: String,
-        category: FileCategory
+        category: FileCategory,
+        storageConfig: StorageFolderConfig = StorageFolderConfig()
     ): IncomingFileDestination {
         val safeName = sanitizeFileName(rawFileName)
         val resolvedMime = mimeType.ifBlank { guessMimeTypeFromName(safeName) ?: "application/octet-stream" }
+        val subFolder = subfolderForCategory(category)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val (collection, relativeDir) = when (category) {
-                FileCategory.IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
-                FileCategory.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/$APP_FOLDER"
-                FileCategory.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MUSIC}/$APP_FOLDER"
-                else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/$APP_FOLDER"
+        // 1. Custom SAF folder chosen by user
+        if (!storageConfig.treeUriString.isNullOrBlank()) {
+            val targetDir = resolveTargetDocumentDir(context, storageConfig)
+            val subDir = targetDir?.let { findOrCreateDirectory(it, subFolder) }
+            if (subDir != null) {
+                val uniqueName = uniqueDocumentName(subDir, safeName)
+                val docFile = runCatching { subDir.createFile(resolvedMime, uniqueName) }.getOrNull()
+                if (docFile != null) {
+                    val stream = runCatching { context.contentResolver.openOutputStream(docFile.uri) }.getOrNull()
+                    if (stream != null) {
+                        return IncomingFileDestination(
+                            uri = docFile.uri,
+                            outputStream = stream,
+                            finalizeFile = { /* SAF stream flushed & closed */ },
+                            discardFile = { runCatching { docFile.delete() } }
+                        )
+                    } else {
+                        runCatching { docFile.delete() }
+                    }
+                }
             }
+        }
 
+        // 2. Unified MediaStore Download/<FolderName>/<Subfolder> on Android 10+
+        val mainFolder = effectiveDefaultFolderName(storageConfig.folderName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/$mainFolder/$subFolder"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
                 put(MediaStore.MediaColumns.MIME_TYPE, resolvedMime)
@@ -266,7 +481,7 @@ object FileStorageHelper {
             }
 
             val resolver = context.contentResolver
-            val insertedUri = resolver.insert(collection, values)
+            val insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             if (insertedUri != null) {
                 val stream = resolver.openOutputStream(insertedUri)
                 if (stream != null) {
@@ -291,8 +506,8 @@ object FileStorageHelper {
             }
         }
 
-        // Fallback for API 24-28 (Zero storage permissions via app external files dir + FileProvider)
-        val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APP_FOLDER)
+        // 3. Fallback for API 24-28 (Zero storage permissions via app external files dir + FileProvider)
+        val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "$mainFolder/$subFolder")
         if (!baseDir.exists()) baseDir.mkdirs()
         val targetFile = uniqueFile(baseDir, safeName)
         val outputStream = targetFile.outputStream()
@@ -395,7 +610,9 @@ object FileStorageHelper {
                 putExtra(Intent.EXTRA_STREAM, shareUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(intent, "اشتراک‌گذاری فایل").apply {
+            val chooserTitle = AppLanguageHelper.createLocalizedContext(context)
+                .getString(R.string.share_file_chooser)
+            val chooser = Intent.createChooser(intent, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
@@ -439,36 +656,66 @@ object FileStorageHelper {
         }
     }
 
-    fun formatEta(seconds: Long): String {
-        if (seconds <= 0L) return "چند لحظه"
+    fun formatEta(seconds: Long, context: Context? = null): String {
+        val localized = context?.let { AppLanguageHelper.createLocalizedContext(it) }
+        if (seconds <= 0L) {
+            return localized?.getString(R.string.time_moments) ?: "چند لحظه"
+        }
         val mins = seconds / 60L
         val secs = seconds % 60L
-        return when {
-            mins >= 60L -> "${mins / 60} ساعت و ${mins % 60} دقیقه"
-            mins > 0L -> "$mins دقیقه و $secs ثانیه"
-            else -> "$secs ثانیه"
+        return if (localized != null) {
+            when {
+                mins >= 60L -> localized.getString(R.string.time_hours_minutes, mins / 60, mins % 60)
+                mins > 0L -> localized.getString(R.string.time_minutes_seconds, mins, secs)
+                else -> localized.getString(R.string.time_seconds_only, secs)
+            }
+        } else {
+            when {
+                mins >= 60L -> "${mins / 60} ساعت و ${mins % 60} دقیقه"
+                mins > 0L -> "$mins دقیقه و $secs ثانیه"
+                else -> "$secs ثانیه"
+            }
         }
     }
 
-    fun formatDuration(seconds: Long): String {
+    fun formatDuration(seconds: Long, context: Context? = null): String {
         val safe = seconds.coerceAtLeast(0L)
         val hours = safe / 3600L
         val mins = (safe % 3600L) / 60L
         val secs = safe % 60L
-        return when {
-            hours > 0L -> "$hours ساعت و $mins دقیقه و $secs ثانیه"
-            mins > 0L -> "$mins دقیقه و $secs ثانیه"
-            else -> "$secs ثانیه"
+        val localized = context?.let { AppLanguageHelper.createLocalizedContext(it) }
+        return if (localized != null) {
+            when {
+                hours > 0L -> localized.getString(R.string.time_hours_minutes_seconds, hours, mins, secs)
+                mins > 0L -> localized.getString(R.string.time_minutes_seconds, mins, secs)
+                else -> localized.getString(R.string.time_seconds_only, secs)
+            }
+        } else {
+            when {
+                hours > 0L -> "$hours ساعت و $mins دقیقه و $secs ثانیه"
+                mins > 0L -> "$mins دقیقه و $secs ثانیه"
+                else -> "$secs ثانیه"
+            }
         }
     }
 
-    fun formatRelativeTime(timestampMillis: Long): String {
+    fun formatRelativeTime(timestampMillis: Long, context: Context? = null): String {
         val diffSec = ((System.currentTimeMillis() - timestampMillis) / 1000L).coerceAtLeast(0L)
-        return when {
-            diffSec < 60L -> "لحظاتی پیش"
-            diffSec < 3600L -> "${diffSec / 60} دقیقه پیش"
-            diffSec < 86400L -> "${diffSec / 3600} ساعت پیش"
-            else -> "${(diffSec / 86400.0).roundToLong()} روز پیش"
+        val localized = context?.let { AppLanguageHelper.createLocalizedContext(it) }
+        return if (localized != null) {
+            when {
+                diffSec < 60L -> localized.getString(R.string.time_just_now)
+                diffSec < 3600L -> localized.getString(R.string.time_minutes_ago, diffSec / 60)
+                diffSec < 86400L -> localized.getString(R.string.time_hours_ago, diffSec / 3600)
+                else -> localized.getString(R.string.time_days_ago, (diffSec / 86400.0).roundToLong())
+            }
+        } else {
+            when {
+                diffSec < 60L -> "لحظاتی پیش"
+                diffSec < 3600L -> "${diffSec / 60} دقیقه پیش"
+                diffSec < 86400L -> "${diffSec / 3600} ساعت پیش"
+                else -> "${(diffSec / 86400.0).roundToLong()} روز پیش"
+            }
         }
     }
 

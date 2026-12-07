@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,7 +117,9 @@ class LanNsdManager(private val context: Context) {
 
                 if (hostAddress == _localIpAddress.value) return
 
-                val displayName = serviceInfo.serviceName.removePrefix("SimpleShare_").ifBlank { "گوشی در شبکه" }
+                val fallbackName = AppLanguageHelper.createLocalizedContext(context)
+                    .getString(R.string.default_lan_phone)
+                val displayName = serviceInfo.serviceName.removePrefix("SimpleShare_").ifBlank { fallbackName }
                 val peer = DiscoveredPeer(
                     id = "lan_$hostAddress:${serviceInfo.port}",
                     name = displayName,

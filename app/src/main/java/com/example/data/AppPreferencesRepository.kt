@@ -16,7 +16,17 @@ import kotlinx.serialization.json.Json
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "shetab_prefs")
 
+data class StorageFolderConfig(
+    val treeUriString: String? = null,
+    val folderName: String = AppPreferencesRepository.DEFAULT_STORAGE_FOLDER
+)
+
 class AppPreferencesRepository(private val context: Context) {
+
+    companion object {
+        const val DEFAULT_STORAGE_FOLDER = "SimpleShare"
+        const val DEFAULT_LANGUAGE_TAG = "fa"
+    }
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -26,11 +36,14 @@ class AppPreferencesRepository(private val context: Context) {
     private object Keys {
         val DEVICE_NICKNAME = stringPreferencesKey("device_nickname")
         val THEME_PREFERENCE = stringPreferencesKey("theme_preference")
+        val LANGUAGE_TAG = stringPreferencesKey("language_tag")
+        val STORAGE_TREE_URI = stringPreferencesKey("storage_tree_uri")
+        val STORAGE_FOLDER_NAME = stringPreferencesKey("storage_folder_name")
         val TRANSFER_HISTORY = stringPreferencesKey("transfer_history")
     }
 
     private val defaultDeviceName: String
-        get() = Build.MODEL?.takeIf { it.isNotBlank() } ?: "گوشی اندرویدی"
+        get() = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android Device"
 
     val deviceNickname: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[Keys.DEVICE_NICKNAME]?.takeIf { it.isNotBlank() } ?: defaultDeviceName
@@ -40,6 +53,19 @@ class AppPreferencesRepository(private val context: Context) {
         val raw = prefs[Keys.THEME_PREFERENCE]
         runCatching { if (raw != null) ThemePreference.valueOf(raw) else ThemePreference.DARK }
             .getOrDefault(ThemePreference.DARK)
+    }
+
+    val languageTag: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LANGUAGE_TAG]?.takeIf { it.isNotBlank() } ?: DEFAULT_LANGUAGE_TAG
+    }
+
+    val storageConfig: Flow<StorageFolderConfig> = context.dataStore.data.map { prefs ->
+        val treeUri = prefs[Keys.STORAGE_TREE_URI]?.takeIf { it.isNotBlank() }
+        val folder = prefs[Keys.STORAGE_FOLDER_NAME] ?: DEFAULT_STORAGE_FOLDER
+        StorageFolderConfig(
+            treeUriString = treeUri,
+            folderName = folder
+        )
     }
 
     val transferHistory: Flow<List<TransferHistoryRecord>> = context.dataStore.data.map { prefs ->
@@ -59,6 +85,31 @@ class AppPreferencesRepository(private val context: Context) {
     suspend fun setThemePreference(pref: ThemePreference) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_PREFERENCE] = pref.name
+        }
+    }
+
+    suspend fun setLanguageTag(tag: String) {
+        val clean = tag.trim().ifEmpty { DEFAULT_LANGUAGE_TAG }
+        AppLanguageHelper.updateActiveLanguageTag(clean)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LANGUAGE_TAG] = clean
+        }
+    }
+
+    suspend fun setStorageTreeUri(uriString: String?) {
+        context.dataStore.edit { prefs ->
+            if (uriString.isNullOrBlank()) {
+                prefs.remove(Keys.STORAGE_TREE_URI)
+            } else {
+                prefs[Keys.STORAGE_TREE_URI] = uriString
+            }
+        }
+    }
+
+    suspend fun setStorageFolderName(folderName: String) {
+        val cleaned = folderName.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(48)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.STORAGE_FOLDER_NAME] = cleaned
         }
     }
 

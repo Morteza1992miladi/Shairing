@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimpleShare</string>
+    <string name="app_tagline">Ultra-fast offline file transfer between devices</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_radar">Connect</string>
+    <string name="nav_history">Files</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home Screen -->
+    <string name="home_device_badge">Your device: %1$s</string>
+    <string name="home_send_title">Send Files</string>
+    <string name="home_send_subtitle">Movies, videos, photos &amp; any file</string>
+    <string name="home_receive_title">Receive Files</string>
+    <string name="home_receive_subtitle">Ready to receive from nearby device</string>
+    <string name="home_quick_pick_header">Quick Pick to Send</string>
+    <string name="home_pick_media">Gallery (Photos &amp; Videos)</string>
+    <string name="home_pick_videos">Videos &amp; Movies</string>
+    <string name="home_pick_documents">Documents &amp; Files</string>
+    <string name="home_pick_any">File Manager</string>
+    <string name="home_pick_apps">Apps</string>
+    <string name="send_sheet_title">Choose File Source</string>
+    <string name="send_sheet_subtitle">Pick from Gallery, File Manager, or installed Apps</string>
+    <string name="send_sheet_gallery_desc">Browse photos and videos directly</string>
+    <string name="send_sheet_file_manager_desc">Browse folders, downloads, docs, and APKs</string>
+    <string name="send_sheet_apps_desc">Send APK packages of installed apps</string>
+    <string name="send_sheet_resume_queue">Continue &amp; send %1$d queued files</string>
+    <string name="apps_picker_title">Select Apps</string>
+    <string name="apps_picker_tab_installed">Installed (%1$d)</string>
+    <string name="apps_picker_tab_packages">APK Packages</string>
+    <string name="apps_picker_search_hint">Search app name…</string>
+    <string name="apps_picker_send_count">Send (%1$d)</string>
+    <string name="apps_picker_empty">No apps found</string>
+    <string name="apps_picker_packages_desc">Open File Manager to select APK files stored on your device</string>
+    <string name="apps_picker_open_files">Pick APK from Storage</string>
+    <string name="history_open_store">View on Google Play</string>
+    <string name="history_apk_saved_hint">APK saved in your chosen Files folder</string>
+    <string name="home_queue_title">Send Queue (%1$d files)</string>
+    <string name="home_queue_clear">Clear All</string>
+    <string name="home_queue_send_cta">Find Device &amp; Send</string>
+    <string name="home_recent_header">Recent Transfers</string>
+    <string name="home_recent_see_all">See All</string>
+    <string name="home_empty_recent">No transfers yet. Pick your first file!</string>
+
+    <!-- Radar & Transfer Screen -->
+    <string name="radar_mode_send">Sender (Send)</string>
+    <string name="radar_mode_receive">Receiver (Receive)</string>
+    <string name="radar_scanning">Searching for nearby devices…</string>
+    <string name="radar_waiting_sender">Ready to receive… Connect the sender device</string>
+    <string name="radar_scan_again">Scan Again</string>
+    <string name="radar_connect_ip_btn">Connect via IP</string>
+    <string name="radar_permission_title">Wi-Fi Direct Permission Needed</string>
+    <string name="radar_permission_desc">Grant nearby device permission to discover and transfer at maximum speed without internet.</string>
+    <string name="radar_permission_grant">Grant Permission</string>
+    <string name="radar_peers_found">%1$d devices found</string>
+    <string name="radar_no_peers">No devices found. Make sure SimpleShare is open in Receive mode on the other device.</string>
+    <string name="radar_channel_p2p">Wi-Fi Direct</string>
+    <string name="radar_channel_lan">Local Network / Hotspot</string>
+    <string name="radar_connecting">Establishing high-speed connection…</string>
+    <string name="radar_connected_to">Connected to %1$s</string>
+    <string name="radar_send_now">Start Sending %1$d Files</string>
+    <string name="radar_pick_files_first">Select files to send first</string>
+    <string name="radar_disconnect">Disconnect</string>
+    <string name="radar_local_ip_info">Your local IP: %1$s</string>
+    <string name="radar_wifi_direct_ready">Wi-Fi Direct active &amp; discoverable</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_ip_title">Quick IP Connect</string>
+    <string name="dialog_ip_subtitle">If both devices share the same Wi-Fi or Hotspot, enter the IP shown on the receiver.</string>
+    <string name="dialog_ip_hint">Example: 192.168.43.1</string>
+    <string name="dialog_ip_connect">Connect</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- QR Code Pairing -->
+    <string name="radar_scan_qr_btn">Scan QR Code</string>
+    <string name="radar_qr_title">Scan to Connect</string>
+    <string name="radar_qr_receiver_hint">Ask the sender to open Send mode and scan your QR code</string>
+    <string name="radar_qr_waiting_ready">Preparing connection QR code…</string>
+    <string name="radar_qr_scanner_title">Scan QR Code to Connect</string>
+    <string name="radar_qr_scanner_hint">Ask the receiver to open Receive mode and scan their QR code</string>
+    <string name="radar_qr_invalid">QR code does not belong to SimpleShare</string>
+    <string name="radar_camera_permission_needed">Camera permission is needed to scan QR codes</string>
+    <string name="radar_qr_nearby_found">%1$d nearby devices found — view list</string>
+
+    <!-- Active Transfer -->
+    <string name="transfer_sending">Sending…</string>
+    <string name="transfer_receiving">Receiving…</string>
+    <string name="transfer_completed">Transfer completed successfully!</string>
+    <string name="transfer_failed">Transfer stopped</string>
+    <string name="transfer_speed_label">Live Speed</string>
+    <string name="transfer_elapsed_label">Elapsed Time</string>
+    <string name="transfer_remaining_label">Remaining Time</string>
+    <string name="transfer_duration_total">Transfer duration: %1$s</string>
+    <string name="transfer_files_progress">%1$d of %2$d files</string>
+    <string name="transfer_cancel_btn">Cancel Transfer</string>
+    <string name="transfer_done_btn">Done</string>
+    <string name="transfer_turbo_badge">Turbo Mode (%1$d parallel lanes)</string>
+    <string name="transfer_band_5ghz">High-Speed 5GHz Band</string>
+    <string name="transfer_add_more_title">Add Files During Transfer</string>
+    <string name="transfer_add_more_subtitle">Queue as many files as you want; they send back-to-back</string>
+    <string name="transfer_add_while_receiving_subtitle">Queue files now to send right after receiving finishes</string>
+    <string name="transfer_next_queue_title">Queued Next (%1$d files)</string>
+    <string name="transfer_send_more_btn">Send More Files</string>
+    <string name="transfer_batch_sending_list">Sending Queue (%1$d)</string>
+    <string name="transfer_batch_receiving_list">Receiving Queue (%1$d)</string>
+    <string name="transfer_status_waiting">Queued</string>
+    <string name="transfer_status_active">Transferring</string>
+    <string name="transfer_status_done">Done</string>
+    <string name="home_add_more_btn">Add Files</string>
+
+    <!-- History & Received Files -->
+    <string name="history_title">Files &amp; History</string>
+    <string name="history_tab_received">Received</string>
+    <string name="history_tab_sent">Sent</string>
+    <string name="history_empty_received">No received files yet</string>
+    <string name="history_empty_sent">No sent files yet</string>
+    <string name="history_clear_all">Clear History</string>
+    <string name="history_open_file">Open</string>
+    <string name="history_share_file">Share</string>
+    <string name="history_cannot_open">No app found to open this file</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_device_name_label">Your Device Name</string>
+    <string name="settings_device_name_save">Save Name</string>
+    <string name="settings_nickname_saved_toast">Device name saved</string>
+    <string name="settings_theme_label">App Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_language_title">App Language</string>
+    <string name="settings_language_desc">Change language and layout direction across the entire app</string>
+    <string name="settings_language_system">System Default</string>
+    <string name="settings_language_choose">Select Language</string>
+    <string name="language_picker_title">Choose App Language</string>
+    <string name="language_picker_search">Search language…</string>
+    <string name="language_picker_empty">No matching language found</string>
+    <string name="settings_storage_title">Received Files Folder</string>
+    <string name="settings_storage_desc">5 category subfolders (اپلیکیشن, موزیک, عکس, ویدیوها, فایل‌ها) are automatically created inside your chosen folder to sort received items.</string>
+    <string name="settings_storage_pick_folder">Choose Folder on Device</string>
+    <string name="settings_storage_reset_default">Reset to Default</string>
+    <string name="settings_storage_folder_name_label">Main Folder Name</string>
+    <string name="settings_storage_folder_name_hint">e.g. SimpleShare</string>
+    <string name="settings_storage_save_folder">Save &amp; Create Folders</string>
+    <string name="settings_storage_saved_toast">Storage folder and subfolders ready</string>
+    <string name="settings_storage_current_location">Current path: %1$s</string>
+    <string name="settings_storage_default_location">Device Download Folder</string>
+    <string name="settings_storage_subfolders_label">Automatic subfolders inside this directory:</string>
+    <string name="settings_storage_subfolders_preview">اپلیکیشن • موزیک • عکس • ویدیوها • فایل‌ها</string>
+    <string name="settings_permissions_title">Permissions Status</string>
+    <string name="settings_perm_wifi_granted">Wi-Fi Direct permission granted</string>
+    <string name="settings_perm_wifi_missing">Wi-Fi Direct permission required</string>
+    <string name="settings_notification_title">Background Transfer Notification</string>
+
+    <!-- Notification Channel -->
+    <string name="notif_channel_name">High-Speed File Transfer</string>
+    <string name="notif_channel_desc">Shows file send and receive progress in the background</string>
+    <string name="notif_title_sending">Sending %1$s</string>
+    <string name="notif_title_receiving">Receiving %1$s</string>
+    <string name="notif_waiting">SimpleShare is ready to transfer</string>
+
+    <!-- Localized Time, Labels & Errors -->
+    <string name="default_device_name">Android Device</string>
+    <string name="default_peer_name">Remote Device</string>
+    <string name="default_nearby_phone">Nearby Device</string>
+    <string name="default_lan_phone">Network Device</string>
+    <string name="share_file_chooser">Share File</string>
+    <string name="time_moments">A few moments</string>
+    <string name="time_just_now">Just now</string>
+    <string name="time_seconds_only">%1$d sec</string>
+    <string name="time_minutes_seconds">%1$d min %2$d sec</string>
+    <string name="time_hours_minutes">%1$d hr %2$d min</string>
+    <string name="time_hours_minutes_seconds">%1$d hr %2$d min %3$d sec</string>
+    <string name="time_minutes_ago">%1$d min ago</string>
+    <string name="time_hours_ago">%1$d hr ago</string>
+    <string name="time_days_ago">%1$d days ago</string>
+    <string name="history_from_peer">From %1$s</string>
+    <string name="history_to_peer">To %1$s</string>
+    <string name="files_count_summary">%1$d files</string>
+    <string name="queued_extra_files">%1$s + %2$d more • %3$s</string>
+    <string name="peer_status_available">Ready to connect</string>
+    <string name="peer_status_invited">Invited</string>
+    <string name="peer_status_connected">Connected</string>
+    <string name="peer_status_failed">Failed</string>
+    <string name="peer_status_ready">Available</string>
+    <string name="err_p2p_unsupported">Wi-Fi Direct is not supported on this device (use Local Network)</string>
+    <string name="err_p2p_busy">Wi-Fi Direct framework is temporarily busy</string>
+    <string name="err_p2p_connect_failed">Wi-Fi Direct connection failed (code %1$d)</string>
+    <string name="err_p2p_direct_connect_failed">Direct Wi-Fi connection failed (code %1$d)</string>
+    <string name="err_qr_permission">Grant nearby device permission first for QR Direct connect</string>
+    <string name="err_qr_connect_failed">Unable to connect to %1$s</string>
+    <string name="err_connect_peer_first">Connect to the other device first</string>
+    <string name="err_send_failed">Failed to send files</string>
+    <string name="err_tcp_connect_failed">Unable to connect to %1$s</string>
+    <string name="err_session_failed">Error establishing high-speed session</string>
+    <string name="err_transfer_disconnected">Connection lost during transfer</string>
+    <string name="err_transfer_cancelled">Transfer cancelled by user</string>
+    <string name="err_create_received_file">Error creating received file</string>
+    <string name="err_read_file">Cannot read file %1$s</string>
+    <string name="err_eof_file">Connection closed before file finished</string>
+    <string name="err_eof_slice">Connection lost while receiving file slice</string>
+    <string name="err_invalid_protocol">Invalid protocol</string>
+    <string name="err_invalid_handshake">Invalid handshake message size</string>
+    <string name="err_invalid_packet">Invalid packet size</string>
+</resources>

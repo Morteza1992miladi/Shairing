@@ -3,10 +3,14 @@ package com.example.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.data.AppPreferencesRepository
 import com.example.data.FileStorageHelper
+import com.example.data.StorageFolderConfig
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
 import com.example.model.SelectedFileItem
@@ -32,10 +36,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val coordinator = TransferCoordinator(appContext, prefsRepo)
 
     val deviceNickname: StateFlow<String> = prefsRepo.deviceNickname
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "گوشی اندرویدی")
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            AppLanguageHelper.createLocalizedContext(appContext).getString(R.string.default_device_name)
+        )
 
     val themePreference: StateFlow<ThemePreference> = prefsRepo.themePreference
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemePreference.DARK)
+
+    val languageTag: StateFlow<String> = prefsRepo.languageTag
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppPreferencesRepository.DEFAULT_LANGUAGE_TAG)
+
+    val storageConfig: StateFlow<StorageFolderConfig> = prefsRepo.storageConfig
+        .stateIn(viewModelScope, SharingStarted.Eagerly, StorageFolderConfig())
 
     val transferHistory: StateFlow<List<TransferHistoryRecord>> = prefsRepo.transferHistory
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -176,6 +190,66 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setThemePreference(pref: ThemePreference) {
         viewModelScope.launch {
             prefsRepo.setThemePreference(pref)
+        }
+    }
+
+    fun setLanguageTag(tag: String) {
+        AppLanguageHelper.updateActiveLanguageTag(tag)
+        viewModelScope.launch {
+            prefsRepo.setLanguageTag(tag)
+        }
+    }
+
+    fun onFolderPickedFromSystem(treeUri: Uri, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val created = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.contentResolver.takePersistableUriPermission(
+                        treeUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }
+                val pickedName = runCatching {
+                    DocumentFile.fromTreeUri(appContext, treeUri)?.name
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+
+                prefsRepo.setStorageTreeUri(treeUri.toString())
+                if (pickedName != null) {
+                    prefsRepo.setStorageFolderName(pickedName)
+                }
+                val cfg = StorageFolderConfig(
+                    treeUriString = treeUri.toString(),
+                    folderName = pickedName ?: ""
+                )
+                FileStorageHelper.ensureCustomSubfolders(appContext, cfg)
+            }
+            onResult(created)
+        }
+    }
+
+    fun saveCustomStorage(
+        treeUriString: String?,
+        folderName: String,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val created = withContext(Dispatchers.IO) {
+                prefsRepo.setStorageTreeUri(treeUriString)
+                prefsRepo.setStorageFolderName(folderName)
+                val cfg = StorageFolderConfig(
+                    treeUriString = treeUriString,
+                    folderName = folderName.trim()
+                )
+                FileStorageHelper.ensureCustomSubfolders(appContext, cfg)
+            }
+            onResult(created)
+        }
+    }
+
+    fun resetCustomStorage() {
+        viewModelScope.launch {
+            prefsRepo.setStorageTreeUri(null)
+            prefsRepo.setStorageFolderName(AppPreferencesRepository.DEFAULT_STORAGE_FOLDER)
         }
     }
 

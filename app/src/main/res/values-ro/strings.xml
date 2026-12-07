@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimpleShare</string>
+    <string name="app_tagline">Transfer ultra-rapid de fișiere fără internet</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Acasă</string>
+    <string name="nav_radar">Conectare</string>
+    <string name="nav_history">Fișiere</string>
+    <string name="nav_settings">Setări</string>
+
+    <!-- Home Screen -->
+    <string name="home_device_badge">Dispozitivul tău: %1$s</string>
+    <string name="home_send_title">Trimite fișiere</string>
+    <string name="home_send_subtitle">Filme, videoclipuri, fotografii și orice fișier</string>
+    <string name="home_receive_title">Primește fișiere</string>
+    <string name="home_receive_subtitle">Pregătit pentru primire de la dispozitivul apropiat</string>
+    <string name="home_quick_pick_header">Selectare rapidă pentru trimitere</string>
+    <string name="home_pick_media">Galerie (Foto &amp; Video)</string>
+    <string name="home_pick_videos">Videoclipuri &amp; Filme</string>
+    <string name="home_pick_documents">Documente &amp; Fișiere</string>
+    <string name="home_pick_any">Manager fișiere</string>
+    <string name="home_pick_apps">Aplicații</string>
+    <string name="send_sheet_title">Alege sursa fișierelor</string>
+    <string name="send_sheet_subtitle">Alege din Galerie, Manager fișiere sau Aplicații instalate</string>
+    <string name="send_sheet_gallery_desc">Răsfoiește direct fotografiile și videoclipurile</string>
+    <string name="send_sheet_file_manager_desc">Răsfoiește foldere, descărcări, documente și APK</string>
+    <string name="send_sheet_apps_desc">Trimite pachetele APK ale aplicațiilor instalate</string>
+    <string name="send_sheet_resume_queue">Continuă &amp; trimite %1$d fișiere din coadă</string>
+    <string name="apps_picker_title">Selectează aplicații</string>
+    <string name="apps_picker_tab_installed">Instalate (%1$d)</string>
+    <string name="apps_picker_tab_packages">Pachete APK</string>
+    <string name="apps_picker_search_hint">Caută numele aplicației…</string>
+    <string name="apps_picker_send_count">Trimite (%1$d)</string>
+    <string name="apps_picker_empty">Nu s-au găsit aplicații</string>
+    <string name="apps_picker_packages_desc">Deschide Managerul de fișiere pentru a alege fișiere APK stocate</string>
+    <string name="apps_picker_open_files">Alege APK din stocare</string>
+    <string name="history_open_store">Vezi pe Google Play</string>
+    <string name="history_apk_saved_hint">APK salvat în folderul tău de fișiere</string>
+    <string name="home_queue_title">Coadă de trimitere (%1$d fișiere)</string>
+    <string name="home_queue_clear">Șterge tot</string>
+    <string name="home_queue_send_cta">Caută dispozitiv &amp; trimite</string>
+    <string name="home_recent_header">Transferuri recente</string>
+    <string name="home_recent_see_all">Vezi tot</string>
+    <string name="home_empty_recent">Niciun transfer încă. Alege primul fișier!</string>
+
+    <!-- Radar & Transfer Screen -->
+    <string name="radar_mode_send">Expeditor (Trimite)</string>
+    <string name="radar_mode_receive">Destinatar (Primește)</string>
+    <string name="radar_scanning">Se caută dispozitive în apropiere…</string>
+    <string name="radar_waiting_sender">Pregătit de primire… Conectează expeditorul</string>
+    <string name="radar_scan_again">Scanează din nou</string>
+    <string name="radar_connect_ip_btn">Conectare prin IP</string>
+    <string name="radar_permission_title">Permisiune Wi-Fi Direct necesară</string>
+    <string name="radar_permission_desc">Acordă permisiunea pentru dispozitive apropiate pentru transfer de mare viteză fără internet.</string>
+    <string name="radar_permission_grant">Acordă permisiunea</string>
+    <string name="radar_peers_found">%1$d dispozitive găsite</string>
+    <string name="radar_no_peers">Niciun dispozitiv găsit. Asigură-te că SimpleShare este deschis în modul Primește pe celălalt dispozitiv.</string>
+    <string name="radar_channel_p2p">Wi-Fi Direct</string>
+    <string name="radar_channel_lan">Rețea locală / Hotspot</string>
+    <string name="radar_connecting">Se stabilește conexiunea rapidă…</string>
+    <string name="radar_connected_to">Conectat la %1$s</string>
+    <string name="radar_send_now">Începe trimiterea a %1$d fișiere</string>
+    <string name="radar_pick_files_first">Selectează mai întâi fișiere de trimis</string>
+    <string name="radar_disconnect">Deconectează</string>
+    <string name="radar_local_ip_info">IP-ul tău local: %1$s</string>
+    <string name="radar_wifi_direct_ready">Wi-Fi Direct activ &amp; vizibil</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_ip_title">Conectare rapidă prin IP</string>
+    <string name="dialog_ip_subtitle">Dacă ambele dispozitive sunt pe același Wi-Fi sau Hotspot, introdu IP-ul afișat pe destinatar.</string>
+    <string name="dialog_ip_hint">Exemplu: 192.168.43.1</string>
+    <string name="dialog_ip_connect">Conectează</string>
+    <string name="dialog_cancel">Anulează</string>
+
+    <!-- QR Code Pairing -->
+    <string name="radar_scan_qr_btn">Scanează cod QR</string>
+    <string name="radar_qr_title">Scanează pentru conectare</string>
+    <string name="radar_qr_receiver_hint">Cere expeditorului să deschidă modul Trimite și să scaneze codul tău QR</string>
+    <string name="radar_qr_waiting_ready">Se pregătește codul QR de conectare…</string>
+    <string name="radar_qr_scanner_title">Scanează cod QR pentru conectare</string>
+    <string name="radar_qr_scanner_hint">Cere destinatarului să deschidă modul Primește și scanează codul QR de pe ecran</string>
+    <string name="radar_qr_invalid">Codul QR nu aparține SimpleShare</string>
+    <string name="radar_camera_permission_needed">Permisiunea camerei este necesară pentru scanarea codurilor QR</string>
+    <string name="radar_qr_nearby_found">%1$d dispozitive apropiate găsite — vezi lista</string>
+
+    <!-- Active Transfer -->
+    <string name="transfer_sending">Se trimite…</string>
+    <string name="transfer_receiving">Se primește…</string>
+    <string name="transfer_completed">Transfer finalizat cu succes!</string>
+    <string name="transfer_failed">Transfer oprit</string>
+    <string name="transfer_speed_label">Viteză live</string>
+    <string name="transfer_elapsed_label">Timp scurs</string>
+    <string name="transfer_remaining_label">Timp rămas</string>
+    <string name="transfer_duration_total">Durată transfer: %1$s</string>
+    <string name="transfer_files_progress">%1$d din %2$d fișiere</string>
+    <string name="transfer_cancel_btn">Anulează transferul</string>
+    <string name="transfer_done_btn">Gata</string>
+    <string name="transfer_turbo_badge">Mod Turbo (%1$d canale paralele)</string>
+    <string name="transfer_band_5ghz">Bandă rapidă 5GHz</string>
+    <string name="transfer_add_more_title">Adaugă fișiere în timpul transferului</string>
+    <string name="transfer_add_more_subtitle">Adaugă oricâte fișiere dorești; se trimit succesiv</string>
+    <string name="transfer_add_while_receiving_subtitle">Pune fișiere în coadă pentru a le trimite imediat după primire</string>
+    <string name="transfer_next_queue_title">În coadă următoare (%1$d fișiere)</string>
+    <string name="transfer_send_more_btn">Trimite mai multe fișiere</string>
+    <string name="transfer_batch_sending_list">Coadă de trimitere (%1$d)</string>
+    <string name="transfer_batch_receiving_list">Coadă de primire (%1$d)</string>
+    <string name="transfer_status_waiting">În coadă</string>
+    <string name="transfer_status_active">Se transferă</string>
+    <string name="transfer_status_done">Gata</string>
+    <string name="home_add_more_btn">Adaugă fișiere</string>
+
+    <!-- History & Received Files -->
+    <string name="history_title">Fișiere &amp; Istoric</string>
+    <string name="history_tab_received">Primite</string>
+    <string name="history_tab_sent">Trimise</string>
+    <string name="history_empty_received">Niciun fișier primit încă</string>
+    <string name="history_empty_sent">Niciun fișier trimis încă</string>
+    <string name="history_clear_all">Șterge istoricul</string>
+    <string name="history_open_file">Deschide</string>
+    <string name="history_share_file">Distribuie</string>
+    <string name="history_cannot_open">Nu s-a găsit nicio aplicație pentru a deschide acest fișier</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Setări</string>
+    <string name="settings_device_name_label">Numele dispozitivului tău</string>
+    <string name="settings_device_name_save">Salvează numele</string>
+    <string name="settings_nickname_saved_toast">Numele dispozitivului a fost salvat</string>
+    <string name="settings_theme_label">Aspect aplicație</string>
+    <string name="settings_theme_system">Sistem</string>
+    <string name="settings_theme_dark">Întunecat</string>
+    <string name="settings_theme_light">Luminos</string>
+    <string name="settings_language_title">Limba aplicației</string>
+    <string name="settings_language_desc">Schimbă limba și direcția de afișare în toată aplicația</string>
+    <string name="settings_language_system">Implicit sistem</string>
+    <string name="settings_language_choose">Selectează limba</string>
+    <string name="language_picker_title">Alege limba aplicației</string>
+    <string name="language_picker_search">Caută limbă…</string>
+    <string name="language_picker_empty">Nicio limbă găsită</string>
+    <string name="settings_storage_title">Folder fișiere primite</string>
+    <string name="settings_storage_desc">4 subfoldere (ویدیو, عکس, موزیک, فایل‌ها) sunt create automat în folderul ales pentru sortarea fișierelor primite.</string>
+    <string name="settings_storage_pick_folder">Alege folder din telefon</string>
+    <string name="settings_storage_reset_default">Resetează la implicit</string>
+    <string name="settings_storage_folder_name_label">Nume folder principal</string>
+    <string name="settings_storage_folder_name_hint">ex. SimpleShare</string>
+    <string name="settings_storage_save_folder">Salvează &amp; creează foldere</string>
+    <string name="settings_storage_saved_toast">Folderul și subfolderele sunt pregătite</string>
+    <string name="settings_storage_current_location">Cale curentă: %1$s</string>
+    <string name="settings_storage_default_location">Folderul Download al telefonului</string>
+    <string name="settings_storage_subfolders_label">Subfoldere automate în acest director:</string>
+    <string name="settings_storage_subfolders_preview">ویدیو • عکس • موزیک • فایل‌ها</string>
+    <string name="settings_permissions_title">Stare permisiuni</string>
+    <string name="settings_perm_wifi_granted">Permisiunea Wi-Fi Direct este acordată</string>
+    <string name="settings_perm_wifi_missing">Este necesară permisiunea Wi-Fi Direct</string>
+    <string name="settings_notification_title">Notificare transfer în fundal</string>
+
+    <!-- Notification Channel -->
+    <string name="notif_channel_name">Transfer rapid de fișiere</string>
+    <string name="notif_channel_desc">Afișează progresul trimiterii și primirii în fundal</string>
+    <string name="notif_title_sending">Se trimite %1$s</string>
+    <string name="notif_title_receiving">Se primește %1$s</string>
+    <string name="notif_waiting">SimpleShare este gata de transfer</string>
+
+    <!-- Localized Time, Labels & Errors -->
+    <string name="default_device_name">Dispozitiv Android</string>
+    <string name="default_peer_name">Dispozitiv la distanță</string>
+    <string name="default_nearby_phone">Dispozitiv apropiat</string>
+    <string name="default_lan_phone">Dispozitiv în rețea</string>
+    <string name="share_file_chooser">Distribuie fișierul</string>
+    <string name="time_moments">Câteva momente</string>
+    <string name="time_just_now">Chiar acum</string>
+    <string name="time_seconds_only">%1$d sec</string>
+    <string name="time_minutes_seconds">%1$d min %2$d sec</string>
+    <string name="time_hours_minutes">%1$d ore %2$d min</string>
+    <string name="time_hours_minutes_seconds">%1$d ore %2$d min %3$d sec</string>
+    <string name="time_minutes_ago">Acum %1$d min</string>
+    <string name="time_hours_ago">Acum %1$d ore</string>
+    <string name="time_days_ago">Acum %1$d zile</string>
+    <string name="history_from_peer">De la %1$s</string>
+    <string name="history_to_peer">Către %1$s</string>
+    <string name="files_count_summary">%1$d fișiere</string>
+    <string name="queued_extra_files">%1$s + %2$d altele • %3$s</string>
+    <string name="peer_status_available">Pregătit de conectare</string>
+    <string name="peer_status_invited">Invitat</string>
+    <string name="peer_status_connected">Conectat</string>
+    <string name="peer_status_failed">Eșuat</string>
+    <string name="peer_status_ready">Disponibil</string>
+    <string name="err_p2p_unsupported">Wi-Fi Direct nu este suportat pe acest dispozitiv (folosește rețeaua locală)</string>
+    <string name="err_p2p_busy">Sistemul Wi-Fi Direct este ocupat temporar</string>
+    <string name="err_p2p_connect_failed">Conectarea Wi-Fi Direct a eșuat (cod %1$d)</string>
+    <string name="err_p2p_direct_connect_failed">Conectarea directă Wi-Fi a eșuat (cod %1$d)</string>
+    <string name="err_qr_permission">Acordă mai întâi permisiunea pentru dispozitive apropiate pentru QR</string>
+    <string name="err_qr_connect_failed">Nu s-a putut conecta la %1$s</string>
+    <string name="err_connect_peer_first">Conectează-te mai întâi la celălalt dispozitiv</string>
+    <string name="err_send_failed">Eroare la trimiterea fișierelor</string>
+    <string name="err_tcp_connect_failed">Nu s-a putut conecta la %1$s</string>
+    <string name="err_session_failed">Eroare la inițierea sesiunii rapide</string>
+    <string name="err_transfer_disconnected">Conexiunea s-a întrerupt în timpul transferului</string>
+    <string name="err_transfer_cancelled">Transfer anulat de utilizator</string>
+    <string name="err_create_received_file">Eroare la crearea fișierului primit</string>
+    <string name="err_read_file">Nu se poate citi fișierul %1$s</string>
+    <string name="err_eof_file">Conexiunea s-a închis înainte de finalizarea fișierului</string>
+    <string name="err_eof_slice">Conexiunea s-a pierdut la primirea unei părți din fișier</string>
+    <string name="err_invalid_protocol">Protocol invalid</string>
+    <string name="err_invalid_handshake">Dimensiune invalidă a mesajului handshake</string>
+    <string name="err_invalid_packet">Dimensiune invalidă a pachetului</string>
+</resources>

@@ -13,6 +13,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.data.FileStorageHelper
 
 class TransferForegroundService : Service() {
@@ -38,10 +39,11 @@ class TransferForegroundService : Service() {
             progressPercent: Int,
             speedBytesPerSec: Double
         ) {
+            val localized = AppLanguageHelper.createLocalizedContext(context)
             val title = if (isSending) {
-                context.getString(R.string.notif_title_sending, fileName)
+                localized.getString(R.string.notif_title_sending, fileName)
             } else {
-                context.getString(R.string.notif_title_receiving, fileName)
+                localized.getString(R.string.notif_title_receiving, fileName)
             }
             val speedText = FileStorageHelper.formatSpeed(speedBytesPerSec)
             val intent = Intent(context, TransferForegroundService::class.java).apply {
@@ -84,7 +86,8 @@ class TransferForegroundService : Service() {
             }
 
             else -> {
-                val title = intent?.getStringExtra(EXTRA_TITLE) ?: getString(R.string.notif_waiting)
+                val localized = AppLanguageHelper.createLocalizedContext(this)
+                val title = intent?.getStringExtra(EXTRA_TITLE) ?: localized.getString(R.string.notif_waiting)
                 val text = intent?.getStringExtra(EXTRA_TEXT) ?: ""
                 val progress = intent?.getIntExtra(EXTRA_PROGRESS, 0) ?: 0
                 val notification = buildNotification(title, text, progress)
@@ -111,13 +114,14 @@ class TransferForegroundService : Service() {
 
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val localized = AppLanguageHelper.createLocalizedContext(this)
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.notif_channel_name),
+                localized.getString(R.string.notif_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = getString(R.string.notif_channel_desc)
+                description = localized.getString(R.string.notif_channel_desc)
             }
             nm.createNotificationChannel(channel)
         }
@@ -144,6 +148,7 @@ class TransferForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val localized = AppLanguageHelper.createLocalizedContext(this)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
@@ -152,7 +157,7 @@ class TransferForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setProgress(100, progress.coerceIn(0, 100), progress <= 0)
             .setContentIntent(openPending)
-            .addAction(0, getString(R.string.transfer_cancel_btn), cancelPending)
+            .addAction(0, localized.getString(R.string.transfer_cancel_btn), cancelPending)
             .build()
     }
 }

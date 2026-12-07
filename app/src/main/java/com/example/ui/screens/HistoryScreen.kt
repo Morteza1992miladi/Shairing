@@ -193,12 +193,17 @@ fun HistoryScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 val durationLabel = if (record.durationSeconds > 0L) {
-                                    " • ${FileStorageHelper.formatDuration(record.durationSeconds)}"
+                                    " • ${FileStorageHelper.formatDuration(record.durationSeconds, context)}"
                                 } else {
                                     ""
                                 }
+                                val peerLabel = if (record.isIncoming) {
+                                    stringResource(R.string.history_from_peer, record.peerName)
+                                } else {
+                                    stringResource(R.string.history_to_peer, record.peerName)
+                                }
                                 Text(
-                                    text = "${if (record.isIncoming) "از" else "به"} ${record.peerName}$durationLabel • ${FileStorageHelper.formatRelativeTime(record.timestampMillis)}",
+                                    text = "$peerLabel$durationLabel • ${FileStorageHelper.formatRelativeTime(record.timestampMillis, context)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

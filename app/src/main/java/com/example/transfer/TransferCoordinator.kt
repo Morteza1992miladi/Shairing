@@ -1,6 +1,8 @@
 package com.example.transfer
 
 import android.content.Context
+import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.data.AppPreferencesRepository
 import com.example.model.ConnectionPhase
 import com.example.model.DiscoveredPeer
@@ -37,6 +39,8 @@ class TransferCoordinator(
     private val prefsRepo: AppPreferencesRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun lctx(): Context = AppLanguageHelper.createLocalizedContext(context)
 
     val wifiDirectManager = WifiDirectManager(context)
     val lanNsdManager = LanNsdManager(context)
@@ -120,6 +124,11 @@ class TransferCoordinator(
         lanNsdManager.refreshLocalIp()
         TransferForegroundService.onCancelRequested = { cancelActiveTransfer() }
         observeWifiDirectConnection()
+        scope.launch {
+            prefsRepo.languageTag.collect { tag ->
+                AppLanguageHelper.updateActiveLanguageTag(tag)
+            }
+        }
     }
 
     fun hasWifiPermission(): Boolean = wifiDirectManager.hasRequiredPermission()
@@ -218,7 +227,7 @@ class TransferCoordinator(
                     if (!initiated) {
                         _phase.value = ConnectionPhase.ERROR
                         _statusError.value = wifiDirectManager.errorMessage.value
-                            ?: "اتصال وای‌فای دایرکت برقرار نشد"
+                            ?: lctx().getString(R.string.err_qr_connect_failed, peer.name)
                     }
                 }
             }
@@ -240,7 +249,7 @@ class TransferCoordinator(
     fun connectByQrCode(rawQrText: String) {
         val payload = QrConnectionHelper.decodePayload(rawQrText)
         if (payload == null) {
-            _statusError.value = "کد QR اسکن‌شده مربوط به SimpleShare نیست"
+            _statusError.value = lctx().getString(R.string.radar_qr_invalid)
             return
         }
         _statusError.value = null
@@ -270,10 +279,10 @@ class TransferCoordinator(
                     if (!initiated) {
                         _phase.value = ConnectionPhase.ERROR
                         _statusError.value = if (!wifiDirectManager.hasRequiredPermission()) {
-                            "برای اتصال مستقیم با کد QR، ابتدا دسترسی دستگاه‌های نزدیک را تأیید کنید"
+                            lctx().getString(R.string.err_qr_permission)
                         } else {
                             wifiDirectManager.errorMessage.value
-                                ?: "اتصال به ${payload.deviceName} برقرار نشد"
+                                ?: lctx().getString(R.string.err_qr_connect_failed, payload.deviceName)
                         }
                     }
                 }
@@ -281,7 +290,8 @@ class TransferCoordinator(
             }
 
             _phase.value = ConnectionPhase.ERROR
-            _statusError.value = "عدم امکان اتصال به ${payload.deviceName}${lanHost?.let { " ($it)" } ?: ""}"
+            val targetLabel = "${payload.deviceName}${lanHost?.let { " ($it)" } ?: ""}"
+            _statusError.value = lctx().getString(R.string.err_qr_connect_failed, targetLabel)
         }
     }
 
@@ -291,7 +301,7 @@ class TransferCoordinator(
         }
         val controlSocket = activeControlSocket
         if (controlSocket == null || controlSocket.isClosed || !controlSocket.isConnected) {
-            _statusError.value = "ابتدا به گوشی مقابل متصل شوید"
+            _statusError.value = lctx().getString(R.string.err_connect_peer_first)
             return
         }
         if (_phase.value == ConnectionPhase.TRANSFERRING && !_progress.value.isSending) {
@@ -309,7 +319,7 @@ class TransferCoordinator(
             cancelFlag.set(false)
             transferJob = scope.launch {
                 val myName = prefsRepo.deviceNickname.first()
-                val peer = _connectedPeerName.value ?: "گوشی مقابل"
+                val peer = _connectedPeerName.value ?: lctx().getString(R.string.default_peer_name)
                 _phase.value = ConnectionPhase.TRANSFERRING
                 powerLock.acquire()
                 var lastNotifTime = 0L
@@ -381,7 +391,7 @@ class TransferCoordinator(
                     _phase.value = ConnectionPhase.CONNECTED
                 } catch (e: Exception) {
                     TransferForegroundService.stop(context)
-                    _statusError.value = e.message ?: "خطا در ارسال فایل‌ها"
+                    _statusError.value = e.message ?: lctx().getString(R.string.err_send_failed)
                     _phase.value = ConnectionPhase.ERROR
                     closeActiveSockets()
                 } finally {
@@ -467,7 +477,7 @@ class TransferCoordinator(
     private fun connectTcpSocket(host: String, port: Int) {
         scope.launch {
             if (!tryConnectTcpSocket(host, port, 8000)) {
-                _statusError.value = "عدم امکان اتصال به $host:$port"
+                _statusError.value = lctx().getString(R.string.err_tcp_connect_failed, "$host:$port")
                 _phase.value = ConnectionPhase.ERROR
             }
         }
@@ -495,7 +505,7 @@ class TransferCoordinator(
                 TransferProtocol.configureHighSpeedSocket(socket)
                 val input = DataInputStream(socket.getInputStream())
                 val out = DataOutputStream(socket.getOutputStream())
-                val remoteHandshake = TransferProtocol.readHandshake(input)
+                val remoteHandshake = TransferProtocol.readHandshake(input, context)
 
                 if (remoteHandshake.laneIndex > 0 && remoteHandshake.sessionId == activeSessionId) {
                     val myName = prefsRepo.deviceNickname.first()
@@ -528,7 +538,7 @@ class TransferCoordinator(
                     startControlSessionLoop(
                         socket = socket,
                         sessionId = sessionId,
-                        peerName = remoteHandshake.deviceName.ifBlank { "گوشی مقابل" }
+                        peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
                     )
                 }
             } catch (_: Exception) {
@@ -563,8 +573,8 @@ class TransferCoordinator(
                         laneIndex = 0
                     )
                 )
-                val remoteHandshake = TransferProtocol.readHandshake(input)
-                val peerName = remoteHandshake.deviceName.ifBlank { "گوشی مقابل" }
+                val remoteHandshake = TransferProtocol.readHandshake(input, context)
+                val peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
 
                 startControlSessionLoop(
                     socket = socket,
@@ -582,7 +592,7 @@ class TransferCoordinator(
                     )
                 }
             } catch (e: Exception) {
-                _statusError.value = "خطا در برقراری نشست پرسرعت"
+                _statusError.value = lctx().getString(R.string.err_session_failed)
                 _phase.value = ConnectionPhase.ERROR
                 closeActiveSockets()
             }
@@ -613,7 +623,7 @@ class TransferCoordinator(
                             laneIndex = laneIdx
                         )
                     )
-                    TransferProtocol.readHandshake(input)
+                    TransferProtocol.readHandshake(input, context)
                     if (activeSessionId == sessionId) {
                         attachWorkerSocket(worker)
                     } else {
@@ -654,6 +664,7 @@ class TransferCoordinator(
             peerName = peerName,
             cancelFlag = cancelFlag,
             activeLaneCounter = { 1 + workerSockets.count { !it.isClosed && it.isConnected } },
+            storageConfigProvider = { prefsRepo.storageConfig.first() },
             onBatchStarted = { state ->
                 cancelFlag.set(false)
                 powerLock.acquire()
@@ -720,7 +731,7 @@ class TransferCoordinator(
                 powerLock.release()
                 TransferForegroundService.stop(context)
                 if (_phase.value == ConnectionPhase.TRANSFERRING) {
-                    _statusError.value = "ارتباط حین انتقال قطع شد"
+                    _statusError.value = lctx().getString(R.string.err_transfer_disconnected)
                     _phase.value = ConnectionPhase.ERROR
                 } else {
                     _phase.value = if (_role.value == TransferRole.RECEIVER) {

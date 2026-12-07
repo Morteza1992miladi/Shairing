@@ -3,8 +3,11 @@ package com.example.transfer
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.data.FileStorageHelper
 import com.example.data.SeekableIncomingDestination
+import com.example.data.StorageFolderConfig
 import com.example.model.SelectedFileItem
 import com.example.model.TransferBatchFileItem
 import com.example.model.TransferHistoryRecord
@@ -93,14 +96,15 @@ object TransferProtocol {
         out.flush()
     }
 
-    fun readHandshake(input: DataInputStream): WireHandshake {
+    fun readHandshake(input: DataInputStream, context: Context? = null): WireHandshake {
+        val lctx = context?.let { AppLanguageHelper.createLocalizedContext(it) }
         val magic = input.readInt()
         if (magic != MAGIC) {
-            throw IllegalStateException("پروتکل نامعتبر است")
+            throw IllegalStateException(lctx?.getString(R.string.err_invalid_protocol) ?: "Invalid protocol")
         }
         val len = input.readInt()
         if (len <= 0 || len > 64 * 1024) {
-            throw IllegalStateException("اندازه پیام handshake نامعتبر است")
+            throw IllegalStateException(lctx?.getString(R.string.err_invalid_handshake) ?: "Invalid handshake size")
         }
         val bytes = ByteArray(len)
         input.readFully(bytes)
@@ -135,6 +139,7 @@ object TransferProtocol {
         onProgress: (TransferProgressState) -> Unit,
         onFileSent: suspend (TransferHistoryRecord) -> Unit
     ) = withContext(Dispatchers.IO) {
+        val lctx = AppLanguageHelper.createLocalizedContext(context)
         val activeLanes = allLanes.filter { !it.isClosed && it.isConnected }.ifEmpty { listOf(controlSocket) }
         val laneCount = activeLanes.size
         val controlOut = DataOutputStream(BufferedOutputStream(controlSocket.getOutputStream(), 64 * 1024))
@@ -323,7 +328,7 @@ object TransferProtocol {
 
                         for (work in workChannel) {
                             if (cancelFlag.get() || !isActive) {
-                                throw TransferCancelledException()
+                                throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
                             }
 
                             when (work) {
@@ -334,7 +339,7 @@ object TransferProtocol {
                                     val fileStartNanos = System.nanoTime()
 
                                     val inputStream = context.contentResolver.openInputStream(item.uri)
-                                        ?: throw IllegalStateException("امکان خواندن فایل ${item.name} وجود ندارد")
+                                        ?: throw IllegalStateException(lctx.getString(R.string.err_read_file, item.name))
 
                                     val dataQueue = Channel<Pair<ByteArray, Int>>(3)
                                     val fileTransferred = AtomicLong(0L)
@@ -362,7 +367,7 @@ object TransferProtocol {
                                                 for ((buf, len) in dataQueue) {
                                                     if (cancelFlag.get() || !isActive) {
                                                         bufferPool.trySend(buf)
-                                                        throw TransferCancelledException()
+                                                        throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
                                                     }
                                                     out.write(buf, 0, len)
                                                     bufferPool.trySend(buf)
@@ -377,7 +382,7 @@ object TransferProtocol {
                                             for ((buf, len) in dataQueue) {
                                                 if (cancelFlag.get() || !isActive) {
                                                     bufferPool.trySend(buf)
-                                                    throw TransferCancelledException()
+                                                    throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
                                                 }
                                                 out.write(buf, 0, len)
                                                 bufferPool.trySend(buf)
@@ -441,7 +446,7 @@ object TransferProtocol {
                                         var remaining = work.sliceLength
                                         while (remaining > 0L) {
                                             if (cancelFlag.get() || !isActive) {
-                                                throw TransferCancelledException()
+                                                throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
                                             }
                                             val toRead = minOf(buf.size.toLong(), remaining).toInt()
                                             bb.clear()
@@ -499,7 +504,7 @@ object TransferProtocol {
                     controlOut.writeByte(PACKET_CANCEL.toInt())
                     controlOut.flush()
                 }
-                throw TransferCancelledException()
+                throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
             }
 
             controlMutex.withLock {
@@ -553,11 +558,16 @@ object TransferProtocol {
         private val peerName: String,
         private val cancelFlag: AtomicBoolean,
         private val activeLaneCounter: () -> Int,
+        private val storageConfigProvider: suspend () -> StorageFolderConfig = { StorageFolderConfig() },
         private val onBatchStarted: (TransferProgressState) -> Unit,
         private val onProgress: (TransferProgressState) -> Unit,
         private val onFileReceived: suspend (TransferHistoryRecord) -> Unit,
         private val onBatchCompleted: (TransferProgressState) -> Unit
     ) {
+        private fun lctx(): Context = AppLanguageHelper.createLocalizedContext(context)
+
+        @Volatile
+        private var currentStorageConfig: StorageFolderConfig = StorageFolderConfig()
         private class ActiveSlicedFile(
             val destination: SeekableIncomingDestination,
             val remainingSlices: AtomicInteger,
@@ -661,8 +671,9 @@ object TransferProtocol {
 
                 when (packetType) {
                     PACKET_MANIFEST -> {
-                        val payload = readPayload(input)
+                        val payload = readPayload(input, context)
                         val manifest = json.decodeFromString<WireBatchManifest>(payload.toString(Charsets.UTF_8))
+                        currentStorageConfig = runCatching { storageConfigProvider() }.getOrDefault(StorageFolderConfig())
                         currentManifest = manifest
                         itemStatuses.clear()
                         receivedUris.clear()
@@ -702,14 +713,16 @@ object TransferProtocol {
                     }
 
                     PACKET_FILE_HEADER -> {
-                        val payload = readPayload(input)
+                        val payload = readPayload(input, context)
                         val item = json.decodeFromString<WireManifestItem>(payload.toString(Charsets.UTF_8))
                         itemStatuses[item.id] = TransferItemStatus.IN_PROGRESS
+                        val storageCfg = runCatching { storageConfigProvider() }.getOrDefault(currentStorageConfig)
                         val destination = FileStorageHelper.createIncomingDestination(
                             context = context,
                             rawFileName = item.name,
                             mimeType = item.mimeType,
-                            category = item.category
+                            category = item.category,
+                            storageConfig = storageCfg
                         )
 
                         var remaining = item.sizeBytes
@@ -731,14 +744,14 @@ object TransferProtocol {
                         try {
                             while (remaining > 0L) {
                                 if (cancelFlag.get() || !currentCoroutineContext().isActive) {
-                                    throw TransferCancelledException()
+                                    throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
                                 }
                                 val buf = bufferPool.receive()
                                 val toRead = minOf(buf.size.toLong(), remaining).toInt()
                                 val read = input.read(buf, 0, toRead)
                                 if (read < 0) {
                                     bufferPool.trySend(buf)
-                                    throw EOFException("اتصال پیش از پایان فایل قطع شد")
+                                    throw EOFException(lctx().getString(R.string.err_eof_file))
                                 }
                                 writeQueue.send(buf to read)
                                 remaining -= read
@@ -781,20 +794,22 @@ object TransferProtocol {
                     }
 
                     PACKET_FILE_SLICE -> {
-                        val payload = readPayload(input)
+                        val payload = readPayload(input, context)
                         val slice = json.decodeFromString<WireSliceHeader>(payload.toString(Charsets.UTF_8))
                         if (itemStatuses[slice.fileId] == null || itemStatuses[slice.fileId] == TransferItemStatus.WAITING) {
                             itemStatuses[slice.fileId] = TransferItemStatus.IN_PROGRESS
                         }
 
+                        val storageCfg = runCatching { storageConfigProvider() }.getOrDefault(currentStorageConfig)
                         val activeFile = activeSlicedFiles[slice.fileId] ?: synchronized(slicedFileCreateLock) {
                             activeSlicedFiles.getOrPut(slice.fileId) {
                                 val dest = FileStorageHelper.createIncomingSeekableDestination(
                                     context = context,
                                     rawFileName = slice.fileName,
                                     mimeType = slice.mimeType,
-                                    category = slice.category
-                                ) ?: throw IllegalStateException("خطا در ایجاد فایل دریافتی")
+                                    category = slice.category,
+                                    storageConfig = storageCfg
+                                ) ?: throw IllegalStateException(lctx().getString(R.string.err_create_received_file))
                                 ActiveSlicedFile(
                                     destination = dest,
                                     remainingSlices = AtomicInteger(slice.totalSlices),
@@ -809,13 +824,13 @@ object TransferProtocol {
                         while (remaining > 0L) {
                             if (cancelFlag.get() || !currentCoroutineContext().isActive) {
                                 discardAllActiveSlices()
-                                throw TransferCancelledException()
+                                throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
                             }
                             val toRead = minOf(buf.size.toLong(), remaining).toInt()
                             val read = input.read(buf, 0, toRead)
                             if (read < 0) {
                                 discardAllActiveSlices()
-                                throw EOFException("اتصال حین دریافت تکه فایل قطع شد")
+                                throw EOFException(lctx().getString(R.string.err_eof_slice))
                             }
                             val bb = ByteBuffer.wrap(buf, 0, read)
                             var writtenTotal = 0
@@ -889,7 +904,7 @@ object TransferProtocol {
 
                     PACKET_CANCEL -> {
                         discardAllActiveSlices()
-                        throw TransferCancelledException()
+                        throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
                     }
 
                     PACKET_GOODBYE -> break
@@ -910,10 +925,11 @@ object TransferProtocol {
         out.flush()
     }
 
-    private fun readPayload(input: DataInputStream): ByteArray {
+    private fun readPayload(input: DataInputStream, context: Context? = null): ByteArray {
         val len = input.readInt()
         if (len < 0 || len > 16 * 1024 * 1024) {
-            throw IllegalStateException("اندازه بسته داده نامعتبر است")
+            val lctx = context?.let { AppLanguageHelper.createLocalizedContext(it) }
+            throw IllegalStateException(lctx?.getString(R.string.err_invalid_packet) ?: "Invalid packet size")
         }
         val bytes = ByteArray(len)
         input.readFully(bytes)
@@ -921,4 +937,4 @@ object TransferProtocol {
     }
 }
 
-class TransferCancelledException : Exception("انتقال توسط کاربر لغو شد")
+class TransferCancelledException(message: String = "Transfer cancelled") : Exception(message)

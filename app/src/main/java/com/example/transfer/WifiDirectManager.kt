@@ -18,6 +18,8 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import com.example.R
+import com.example.data.AppLanguageHelper
 import com.example.model.DiscoveredPeer
 import com.example.model.PeerChannel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class WifiDirectManager(private val context: Context) {
+
+    private fun lctx(): Context = AppLanguageHelper.createLocalizedContext(context)
 
     private val manager: WifiP2pManager? =
         context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
@@ -154,8 +158,8 @@ class WifiDirectManager(private val context: Context) {
 
             override fun onFailure(reason: Int) {
                 _errorMessage.value = when (reason) {
-                    WifiP2pManager.P2P_UNSUPPORTED -> "این دستگاه از وای‌فای دایرکت پشتیبانی نمی‌کند (از شبکه محلی استفاده کنید)"
-                    WifiP2pManager.BUSY -> "سیستم وای‌فای دایرکت موقتاً مشغول است"
+                    WifiP2pManager.P2P_UNSUPPORTED -> lctx().getString(R.string.err_p2p_unsupported)
+                    WifiP2pManager.BUSY -> lctx().getString(R.string.err_p2p_busy)
                     else -> null
                 }
             }
@@ -254,7 +258,7 @@ class WifiDirectManager(private val context: Context) {
             }
 
             override fun onFailure(reason: Int) {
-                _errorMessage.value = "برقراری اتصال وای‌فای دایرکت ناموفق بود (کد $reason)"
+                _errorMessage.value = lctx().getString(R.string.err_p2p_connect_failed, reason)
                 onInitiated(false)
             }
         })
@@ -303,7 +307,7 @@ class WifiDirectManager(private val context: Context) {
                         if (validMac != null) {
                             connectToPeer(validMac, onInitiated)
                         } else {
-                            _errorMessage.value = "برقراری اتصال مستقیم وای‌فای ناموفق بود (کد $reason)"
+                            _errorMessage.value = lctx().getString(R.string.err_p2p_direct_connect_failed, reason)
                             onInitiated(false)
                         }
                     }
@@ -341,7 +345,7 @@ class WifiDirectManager(private val context: Context) {
             val mapped = peerList.deviceList.map { device ->
                 DiscoveredPeer(
                     id = "p2p_${device.deviceAddress}",
-                    name = device.deviceName.ifBlank { "گوشی نزدیک" },
+                    name = device.deviceName.ifBlank { lctx().getString(R.string.default_nearby_phone) },
                     address = device.deviceAddress,
                     port = TransferProtocol.PORT_WIFI_DIRECT,
                     channel = PeerChannel.WIFI_DIRECT,
@@ -361,12 +365,15 @@ class WifiDirectManager(private val context: Context) {
         }
     }
 
-    private fun deviceStatusLabel(status: Int): String = when (status) {
-        WifiP2pDevice.AVAILABLE -> "آماده اتصال"
-        WifiP2pDevice.INVITED -> "در حال دعوت"
-        WifiP2pDevice.CONNECTED -> "متصل"
-        WifiP2pDevice.FAILED -> "ناموفق"
-        else -> "در دسترس"
+    private fun deviceStatusLabel(status: Int): String {
+        val resId = when (status) {
+            WifiP2pDevice.AVAILABLE -> R.string.peer_status_available
+            WifiP2pDevice.INVITED -> R.string.peer_status_invited
+            WifiP2pDevice.CONNECTED -> R.string.peer_status_connected
+            WifiP2pDevice.FAILED -> R.string.peer_status_failed
+            else -> R.string.peer_status_ready
+        }
+        return lctx().getString(resId)
     }
 
     fun release() {

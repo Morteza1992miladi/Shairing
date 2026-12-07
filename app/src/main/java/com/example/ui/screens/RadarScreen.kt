@@ -333,7 +333,7 @@ fun RadarScreen(
 
                     ConnectionPhase.CONNECTED -> {
                         ConnectedReadyCard(
-                            peerName = connectedPeerName ?: "گوشی مقابل",
+                            peerName = connectedPeerName ?: stringResource(R.string.default_peer_name),
                             queuedFiles = queuedFiles,
                             activeLanesCount = activeLanesCount,
                             onPickFiles = {
@@ -724,7 +724,12 @@ private fun RadarDiscoveryPanel(
                     val detailLine = if (queuedFiles.size == 1) {
                         "${queuedFiles.first().name} • $totalSizeText"
                     } else {
-                        "${queuedFiles.first().name} + ${queuedFiles.size - 1} فایل دیگر • $totalSizeText"
+                        stringResource(
+                            R.string.queued_extra_files,
+                            queuedFiles.first().name,
+                            queuedFiles.size - 1,
+                            totalSizeText
+                        )
                     }
                     Surface(
                         shape = MaterialTheme.shapes.medium,
@@ -1071,7 +1076,7 @@ private fun ConnectedReadyCard(
             if (queuedFiles.isNotEmpty()) {
                 val totalBytes = queuedFiles.sumOf { it.sizeBytes }
                 LtrMetricText(
-                    text = "${queuedFiles.size} فایل  •  ${FileStorageHelper.formatBytes(totalBytes)}",
+                    text = "${stringResource(R.string.files_count_summary, queuedFiles.size)}  •  ${FileStorageHelper.formatBytes(totalBytes)}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1134,6 +1139,7 @@ private fun LiveTransferCard(
     progress: TransferProgressState,
     onCancel: () -> Unit
 ) {
+    val context = LocalContext.current
     val accent = if (progress.isSending) ElectricCyan else EmeraldSurge
     var liveElapsedSeconds by remember(progress.startTimeMillis) {
         mutableLongStateOf(progress.elapsedSeconds)
@@ -1284,7 +1290,7 @@ private fun LiveTransferCard(
                                     )
                                 }
                                 Text(
-                                    text = FileStorageHelper.formatDuration(liveElapsedSeconds),
+                                    text = FileStorageHelper.formatDuration(liveElapsedSeconds, context),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.SemiBold,
@@ -1311,7 +1317,7 @@ private fun LiveTransferCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = FileStorageHelper.formatEta(progress.etaSeconds),
+                                    text = FileStorageHelper.formatEta(progress.etaSeconds, context),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.SemiBold,
@@ -1615,6 +1621,7 @@ private fun TransferCompletedCard(
     onDone: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
+    val context = LocalContext.current
     Card(
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1649,7 +1656,7 @@ private fun TransferCompletedCard(
                 textAlign = TextAlign.Center
             )
             LtrMetricText(
-                text = "${progress.totalFiles} فایل  •  ${FileStorageHelper.formatBytes(progress.totalBytes)}  •  ${FileStorageHelper.formatSpeed(progress.speedBytesPerSec)}",
+                text = "${stringResource(R.string.files_count_summary, progress.totalFiles)}  •  ${FileStorageHelper.formatBytes(progress.totalBytes)}  •  ${FileStorageHelper.formatSpeed(progress.speedBytesPerSec)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -1672,7 +1679,7 @@ private fun TransferCompletedCard(
                     Text(
                         text = stringResource(
                             R.string.transfer_duration_total,
-                            FileStorageHelper.formatDuration(progress.elapsedSeconds)
+                            FileStorageHelper.formatDuration(progress.elapsedSeconds, context)
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         color = EmeraldSurge

@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimpleShare</string>
+    <string name="app_tagline">Villámgyors fájlmegosztás internet nélkül</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Kezdőlap</string>
+    <string name="nav_radar">Csatlakozás</string>
+    <string name="nav_history">Fájlok</string>
+    <string name="nav_settings">Beállítások</string>
+
+    <!-- Home Screen -->
+    <string name="home_device_badge">Az Ön eszköze: %1$s</string>
+    <string name="home_send_title">Fájlok küldése</string>
+    <string name="home_send_subtitle">Filmek, videók, fotók és bármilyen fájl</string>
+    <string name="home_receive_title">Fájlok fogadása</string>
+    <string name="home_receive_subtitle">Kész a fogadásra a közeli eszköztől</string>
+    <string name="home_quick_pick_header">Gyors választás küldéshez</string>
+    <string name="home_pick_media">Galéria (Fotók &amp; Videók)</string>
+    <string name="home_pick_videos">Videók &amp; Filmek</string>
+    <string name="home_pick_documents">Dokumentumok &amp; Fájlok</string>
+    <string name="home_pick_any">Fájlkezelő</string>
+    <string name="home_pick_apps">Alkalmazások</string>
+    <string name="send_sheet_title">Válasszon fájlforrást</string>
+    <string name="send_sheet_subtitle">Válasszon a Galériából, Fájlkezelőből vagy a telepített appokból</string>
+    <string name="send_sheet_gallery_desc">Fotók és videók közvetlen böngészése</string>
+    <string name="send_sheet_file_manager_desc">Mappák, letöltések, dokumentumok és APK-k böngészése</string>
+    <string name="send_sheet_apps_desc">Telepített alkalmazások APK csomagjainak küldése</string>
+    <string name="send_sheet_resume_queue">Folytatás &amp; %1$d várólistás fájl küldése</string>
+    <string name="apps_picker_title">Alkalmazások választása</string>
+    <string name="apps_picker_tab_installed">Telepített (%1$d)</string>
+    <string name="apps_picker_tab_packages">APK csomagok</string>
+    <string name="apps_picker_search_hint">Alkalmazás nevének keresése…</string>
+    <string name="apps_picker_send_count">Küldés (%1$d)</string>
+    <string name="apps_picker_empty">Nem található alkalmazás</string>
+    <string name="apps_picker_packages_desc">Nyissa meg a Fájlkezelőt a tárolt APK fájlok kiválasztásához</string>
+    <string name="apps_picker_open_files">APK választása tárhelyről</string>
+    <string name="history_open_store">Megtekintés a Google Playen</string>
+    <string name="history_apk_saved_hint">APK elmentve a választott fájlok mappába</string>
+    <string name="home_queue_title">Küldési sor (%1$d fájl)</string>
+    <string name="home_queue_clear">Összes törlése</string>
+    <string name="home_queue_send_cta">Eszköz keresése &amp; küldés</string>
+    <string name="home_recent_header">Legutóbbi átvitelek</string>
+    <string name="home_recent_see_all">Összes megtekintése</string>
+    <string name="home_empty_recent">Még nincs átvitel. Válassza ki az első fájlt!</string>
+
+    <!-- Radar & Transfer Screen -->
+    <string name="radar_mode_send">Küldő (Küldés)</string>
+    <string name="radar_mode_receive">Fogadó (Fogadás)</string>
+    <string name="radar_scanning">Közeli eszközök keresése…</string>
+    <string name="radar_waiting_sender">Kész a fogadásra… Csatlakoztassa a küldő eszközt</string>
+    <string name="radar_scan_again">Keresés újra</string>
+    <string name="radar_connect_ip_btn">Csatlakozás IP-vel</string>
+    <string name="radar_permission_title">Wi-Fi Direct engedély szükséges</string>
+    <string name="radar_permission_desc">Engedélyezze a közeli eszközöket az internet nélküli, nagy sebességű átvitelhez.</string>
+    <string name="radar_permission_grant">Engedély megadása</string>
+    <string name="radar_peers_found">%1$d eszköz található</string>
+    <string name="radar_no_peers">Nem található eszköz. Győződjön meg róla, hogy a SimpleShare Fogadás módban van a másik eszközön.</string>
+    <string name="radar_channel_p2p">Wi-Fi Direct</string>
+    <string name="radar_channel_lan">Helyi hálózat / Hotspot</string>
+    <string name="radar_connecting">Gyors kapcsolat létrehozása…</string>
+    <string name="radar_connected_to">Csatlakozva: %1$s</string>
+    <string name="radar_send_now">%1$d fájl küldésének indítása</string>
+    <string name="radar_pick_files_first">Először válasszon ki küldendő fájlokat</string>
+    <string name="radar_disconnect">Kapcsolat bontása</string>
+    <string name="radar_local_ip_info">Helyi IP-címe: %1$s</string>
+    <string name="radar_wifi_direct_ready">Wi-Fi Direct aktív &amp; látható</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_ip_title">Gyors IP csatlakozás</string>
+    <string name="dialog_ip_subtitle">Ha mindkét eszköz ugyanazon a Wi-Fi-n vagy Hotspoton van, írja be a fogadón látható IP-címet.</string>
+    <string name="dialog_ip_hint">Példa: 192.168.43.1</string>
+    <string name="dialog_ip_connect">Csatlakozás</string>
+    <string name="dialog_cancel">Mégse</string>
+
+    <!-- QR Code Pairing -->
+    <string name="radar_scan_qr_btn">QR-kód beolvasása</string>
+    <string name="radar_qr_title">Olvassa be a csatlakozáshoz</string>
+    <string name="radar_qr_receiver_hint">Kérje meg a küldőt, hogy nyissa meg a Küldés módot és olvassa be az Ön QR-kódját</string>
+    <string name="radar_qr_waiting_ready">Csatlakozási QR-kód előkészítése…</string>
+    <string name="radar_qr_scanner_title">QR-kód beolvasása</string>
+    <string name="radar_qr_scanner_hint">Kérje meg a fogadót, hogy nyissa meg a Fogadás módot és olvassa be a QR-kódját</string>
+    <string name="radar_qr_invalid">A QR-kód nem a SimpleShare-hez tartozik</string>
+    <string name="radar_camera_permission_needed">Kameraengedély szükséges a QR-kód beolvasásához</string>
+    <string name="radar_qr_nearby_found">%1$d közeli eszköz található — lista megtekintése</string>
+
+    <!-- Active Transfer -->
+    <string name="transfer_sending">Küldés…</string>
+    <string name="transfer_receiving">Fogadás…</string>
+    <string name="transfer_completed">Az átvitel sikeresen befejeződött!</string>
+    <string name="transfer_failed">Az átvitel leállt</string>
+    <string name="transfer_speed_label">Aktuális sebesség</string>
+    <string name="transfer_elapsed_label">Eltelt idő</string>
+    <string name="transfer_remaining_label">Hátralévő idő</string>
+    <string name="transfer_duration_total">Átvitel időtartama: %1$s</string>
+    <string name="transfer_files_progress">%1$d / %2$d fájl</string>
+    <string name="transfer_cancel_btn">Átvitel megszakítása</string>
+    <string name="transfer_done_btn">Kész</string>
+    <string name="transfer_turbo_badge">Turbó mód (%1$d párhuzamos csatorna)</string>
+    <string name="transfer_band_5ghz">Nagy sebességű 5GHz sáv</string>
+    <string name="transfer_add_more_title">Fájlok hozzáadása átvitel közben</string>
+    <string name="transfer_add_more_subtitle">Adjon hozzá bármennyi fájlt; egymás után küldi el őket</string>
+    <string name="transfer_add_while_receiving_subtitle">Állítson sorba fájlokat a fogadás befejezése utáni küldéshez</string>
+    <string name="transfer_next_queue_title">Következő a sorban (%1$d fájl)</string>
+    <string name="transfer_send_more_btn">További fájlok küldése</string>
+    <string name="transfer_batch_sending_list">Küldési sor (%1$d)</string>
+    <string name="transfer_batch_receiving_list">Fogadási sor (%1$d)</string>
+    <string name="transfer_status_waiting">Sorban</string>
+    <string name="transfer_status_active">Átvitel</string>
+    <string name="transfer_status_done">Kész</string>
+    <string name="home_add_more_btn">Fájlok hozzáadása</string>
+
+    <!-- History & Received Files -->
+    <string name="history_title">Fájlok &amp; Előzmények</string>
+    <string name="history_tab_received">Fogadott</string>
+    <string name="history_tab_sent">Küldött</string>
+    <string name="history_empty_received">Még nincs fogadott fájl</string>
+    <string name="history_empty_sent">Még nincs küldött fájl</string>
+    <string name="history_clear_all">Előzmények törlése</string>
+    <string name="history_open_file">Megnyitás</string>
+    <string name="history_share_file">Megosztás</string>
+    <string name="history_cannot_open">Nem található alkalmazás a fájl megnyitásához</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Beállítások</string>
+    <string name="settings_device_name_label">Eszköz neve</string>
+    <string name="settings_device_name_save">Név mentése</string>
+    <string name="settings_nickname_saved_toast">Eszköznév mentve</string>
+    <string name="settings_theme_label">Megjelenés</string>
+    <string name="settings_theme_system">Rendszer</string>
+    <string name="settings_theme_dark">Sötét</string>
+    <string name="settings_theme_light">Világos</string>
+    <string name="settings_language_title">Alkalmazás nyelve</string>
+    <string name="settings_language_desc">Az egész alkalmazás nyelvének és elrendezési irányának módosítása</string>
+    <string name="settings_language_system">Rendszer alapértelmezett</string>
+    <string name="settings_language_choose">Nyelv kiválasztása</string>
+    <string name="language_picker_title">Válassza ki az alkalmazás nyelvét</string>
+    <string name="language_picker_search">Nyelv keresése…</string>
+    <string name="language_picker_empty">Nem található nyelv</string>
+    <string name="settings_storage_title">Fogadott fájlok mappája</string>
+    <string name="settings_storage_desc">4 almappa (ویدیو, عکس, موزیک, فایل‌ها) automatikusan létrejön a választott mappában a fogadott fájlok rendszerezéséhez.</string>
+    <string name="settings_storage_pick_folder">Mappa választása eszközről</string>
+    <string name="settings_storage_reset_default">Alapértelmezett visszaállítása</string>
+    <string name="settings_storage_folder_name_label">Fő mappa neve</string>
+    <string name="settings_storage_folder_name_hint">pl. SimpleShare</string>
+    <string name="settings_storage_save_folder">Mentés &amp; mappák létrehozása</string>
+    <string name="settings_storage_saved_toast">A tárhelymappa és almappák elkészültek</string>
+    <string name="settings_storage_current_location">Jelenlegi útvonal: %1$s</string>
+    <string name="settings_storage_default_location">Eszköz Download mappája</string>
+    <string name="settings_storage_subfolders_label">Automatikus almappák ebben a mappában:</string>
+    <string name="settings_storage_subfolders_preview">ویدیو • عکس • موزیک • فایل‌ها</string>
+    <string name="settings_permissions_title">Engedélyek állapota</string>
+    <string name="settings_perm_wifi_granted">Wi-Fi Direct engedély megadva</string>
+    <string name="settings_perm_wifi_missing">Wi-Fi Direct engedély szükséges</string>
+    <string name="settings_notification_title">Háttérátviteli értesítés</string>
+
+    <!-- Notification Channel -->
+    <string name="notif_channel_name">Nagy sebességű fájlátvitel</string>
+    <string name="notif_channel_desc">Megjeleníti a küldés és fogadás állapotát a háttérben</string>
+    <string name="notif_title_sending">%1$s küldése</string>
+    <string name="notif_title_receiving">%1$s fogadása</string>
+    <string name="notif_waiting">A SimpleShare készen áll az átvitelre</string>
+
+    <!-- Localized Time, Labels & Errors -->
+    <string name="default_device_name">Android eszköz</string>
+    <string name="default_peer_name">Távoli eszköz</string>
+    <string name="default_nearby_phone">Közeli eszköz</string>
+    <string name="default_lan_phone">Hálózati eszköz</string>
+    <string name="share_file_chooser">Fájl megosztása</string>
+    <string name="time_moments">Néhány pillanat</string>
+    <string name="time_just_now">Épp most</string>
+    <string name="time_seconds_only">%1$d mp</string>
+    <string name="time_minutes_seconds">%1$d p %2$d mp</string>
+    <string name="time_hours_minutes">%1$d ó %2$d p</string>
+    <string name="time_hours_minutes_seconds">%1$d ó %2$d p %3$d mp</string>
+    <string name="time_minutes_ago">%1$d perce</string>
+    <string name="time_hours_ago">%1$d órája</string>
+    <string name="time_days_ago">%1$d napja</string>
+    <string name="history_from_peer">Tőle: %1$s</string>
+    <string name="history_to_peer">Neki: %1$s</string>
+    <string name="files_count_summary">%1$d fájl</string>
+    <string name="queued_extra_files">%1$s + %2$d további • %3$s</string>
+    <string name="peer_status_available">Csatlakozásra kész</string>
+    <string name="peer_status_invited">Meghívva</string>
+    <string name="peer_status_connected">Csatlakozva</string>
+    <string name="peer_status_failed">Sikertelen</string>
+    <string name="peer_status_ready">Elérhető</string>
+    <string name="err_p2p_unsupported">A Wi-Fi Direct nem támogatott ezen az eszközön (használja a helyi hálózatot)</string>
+    <string name="err_p2p_busy">A Wi-Fi Direct rendszer átmenetileg foglalt</string>
+    <string name="err_p2p_connect_failed">Wi-Fi Direct csatlakozás sikertelen (kód %1$d)</string>
+    <string name="err_p2p_direct_connect_failed">Közvetlen Wi-Fi csatlakozás sikertelen (kód %1$d)</string>
+    <string name="err_qr_permission">Először adja meg a közeli eszközök engedélyét QR csatlakozáshoz</string>
+    <string name="err_qr_connect_failed">Nem sikerült csatlakozni: %1$s</string>
+    <string name="err_connect_peer_first">Először csatlakozzon a másik eszközhöz</string>
+    <string name="err_send_failed">Hiba a fájlok küldésekor</string>
+    <string name="err_tcp_connect_failed">Nem sikerült csatlakozni: %1$s</string>
+    <string name="err_session_failed">Hiba a gyors munkamenet létrehozásakor</string>
+    <string name="err_transfer_disconnected">A kapcsolat megszakadt átvitel közben</string>
+    <string name="err_transfer_cancelled">A felhasználó megszakította az átvitelt</string>
+    <string name="err_create_received_file">Hiba a fogadott fájl létrehozásakor</string>
+    <string name="err_read_file">A(z) %1$s fájl nem olvasható</string>
+    <string name="err_eof_file">A kapcsolat lezárult a fájl befejezése előtt</string>
+    <string name="err_eof_slice">A kapcsolat megszakadt a fájlrészlet fogadásakor</string>
+    <string name="err_invalid_protocol">Érvénytelen protokoll</string>
+    <string name="err_invalid_handshake">Érvénytelen handshake üzenetméret</string>
+    <string name="err_invalid_packet">Érvénytelen csomagméret</string>
+</resources>
