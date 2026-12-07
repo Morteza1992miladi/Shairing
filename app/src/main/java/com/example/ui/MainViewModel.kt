@@ -143,6 +143,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _shareRadarSignal = MutableStateFlow(0)
     val shareRadarSignal: StateFlow<Int> = _shareRadarSignal.asStateFlow()
 
+    private val _pendingBridgeQrAutoOpen = MutableStateFlow<Pair<com.example.model.ExternalBridgeTarget, String>?>(null)
+    val pendingBridgeQrAutoOpen: StateFlow<Pair<com.example.model.ExternalBridgeTarget, String>?> =
+        _pendingBridgeQrAutoOpen.asStateFlow()
+
     private val _hasWifiPermission = MutableStateFlow(coordinator.hasWifiPermission())
     val hasWifiPermission: StateFlow<Boolean> = _hasWifiPermission.asStateFlow()
 
@@ -177,6 +181,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val resolved = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
+                    runCatching {
+                        appContext.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
                     FileStorageHelper.resolveSelectedFile(appContext, uri)
                 }
             }
@@ -356,9 +366,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _bridgeRemoteUrl.value = resolvedUrl
             if (sendingMode && queuedFiles.value.isNotEmpty()) {
-                val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, resolvedUrl, queuedFiles.value)
+                val filesToUpload = queuedFiles.value
+                val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, resolvedUrl, filesToUpload)
                 _bridgeIsSyncing.value = false
                 _bridgeSyncStatus.value = if (uploaded > 0) {
+                    recordBridgeUploadedHistory(filesToUpload, uploaded)
                     lctx.getString(R.string.bridge_upload_success_count, uploaded)
                 } else {
                     lctx.getString(R.string.bridge_remote_no_files)
@@ -388,9 +400,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (discoveredUrl != null) {
                 _bridgeRemoteUrl.value = discoveredUrl
                 if (sendingMode && queuedFiles.value.isNotEmpty()) {
-                    val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, discoveredUrl, queuedFiles.value)
+                    val filesToUpload = queuedFiles.value
+                    val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, discoveredUrl, filesToUpload)
                     _bridgeIsSyncing.value = false
                     _bridgeSyncStatus.value = if (uploaded > 0) {
+                        recordBridgeUploadedHistory(filesToUpload, uploaded)
                         lctx.getString(R.string.bridge_upload_success_count, uploaded)
                     } else {
                         lctx.getString(R.string.bridge_remote_endpoint_ready, discoveredUrl)
@@ -439,11 +453,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val uploaded = BridgeHttpClient.uploadFilesToRemoteHttp(appContext, targetUrl, files)
             _bridgeIsSyncing.value = false
             _bridgeSyncStatus.value = if (uploaded > 0) {
+                recordBridgeUploadedHistory(files, uploaded)
                 lctx.getString(R.string.bridge_upload_success_count, uploaded)
             } else {
                 lctx.getString(R.string.err_send_failed)
             }
         }
+    }
+
+    private suspend fun recordBridgeUploadedHistory(files: List<SelectedFileItem>, uploadedCount: Int) {
+        val count = uploadedCount.coerceIn(0, files.size)
+        if (count <= 0) return
+        val records = files.take(count).map { item ->
+            TransferHistoryRecord(
+                id = item.id,
+                fileName = item.name,
+                sizeBytes = item.sizeBytes,
+                mimeType = item.mimeType,
+                category = item.category,
+                peerName = activeBridgePeerLabel,
+                isIncoming = false,
+                savedUriString = item.uri.toString(),
+                timestampMillis = System.currentTimeMillis(),
+                apkPackageName = item.apkPackageName
+            )
+        }
+        prefsRepo.addHistoryRecords(records)
     }
 
     fun downloadBridgeRemoteFile(entry: RemoteBridgeFileEntry) {
@@ -662,7 +697,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun connectByQrCode(rawQrText: String) {
-        coordinator.connectByQrCode(rawQrText)
+        when (val parsed = QrConnectionHelper.decodeExternalQr(rawQrText)) {
+            is ExternalQrParseResult.SimpleSharePair -> {
+                coordinator.connectByQrCode(rawQrText)
+            }
+            is ExternalQrParseResult.WifiCredentials,
+            is ExternalQrParseResult.WebUrl -> {
+                val target = if (rawQrText.contains("midrop", ignoreCase = true) ||
+                    rawQrText.contains("shareme", ignoreCase = true) ||
+                    rawQrText.contains("MiShare", ignoreCase = true)
+                ) {
+                    com.example.model.ExternalBridgeTarget.SHAREME
+                } else {
+                    com.example.model.ExternalBridgeTarget.SHAREIT
+                }
+                _pendingBridgeQrAutoOpen.value = target to rawQrText
+            }
+            ExternalQrParseResult.Unsupported -> {
+                coordinator.connectByQrCode(rawQrText)
+            }
+        }
+    }
+
+    fun consumePendingBridgeQrAutoOpen() {
+        _pendingBridgeQrAutoOpen.value = null
     }
 
     fun sendQueuedNow() {

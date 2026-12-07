@@ -165,6 +165,12 @@ fun RadarScreen(
     var appsDialogAutoSend by remember { mutableStateOf(false) }
     var showPeerProfileDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(phase) {
+        if (phase == ConnectionPhase.IDLE) {
+            onRefreshDiscovery()
+        }
+    }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -561,6 +567,7 @@ fun RadarScreen(
     if (showQrScanner) {
         QrScannerDialog(
             discoveredPeersCount = discoveredPeers.size,
+            allowExternalQr = true,
             onQrScanned = { rawText ->
                 showQrScanner = false
                 onConnectQrCode(rawText)

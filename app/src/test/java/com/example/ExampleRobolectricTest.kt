@@ -4,22 +4,51 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppPreferencesRepository
 import com.example.data.FileStorageHelper
+import com.example.data.StorageFolderConfig
 import com.example.model.FileCategory
 import com.example.model.SelectedFileItem
+import com.example.model.TransferHistoryRecord
+import com.example.model.TransferProgressState
+import com.example.transfer.BridgeHttpClient
+import com.example.transfer.LocalHttpBridgeServer
 import com.example.transfer.TransferCoordinator
+import com.example.transfer.TransferProtocol
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun `read app name string from context`() {
@@ -123,4 +152,248 @@ class ExampleRobolectricTest {
             coordinator.release()
         }
     }
+
+    @Test
+    fun `FileStorageHelper creates non-null writable normal and seekable destinations`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cfg = StorageFolderConfig(folderName = "TestFolder")
+
+        val normalDest = FileStorageHelper.createIncomingDestination(
+            context = context,
+            rawFileName = "sample.txt",
+            mimeType = "text/plain",
+            category = FileCategory.DOCUMENT,
+            storageConfig = cfg
+        )
+        normalDest.outputStream.use { it.write("hello-simple-share".toByteArray()) }
+        normalDest.finalizeFile()
+        assertNotNull(normalDest.uri)
+
+        val seekableDest = FileStorageHelper.createIncomingSeekableDestination(
+            context = context,
+            rawFileName = "big_video.mp4",
+            mimeType = "video/mp4",
+            category = FileCategory.VIDEO,
+            storageConfig = cfg
+        )
+        assertNotNull(seekableDest)
+        seekableDest!!.fileChannel.write(java.nio.ByteBuffer.wrap("chunk-0".toByteArray()), 0L)
+        seekableDest.finalizeFile()
+    }
+
+    @Test
+    fun `loopback parallel transfer handles unknown zero size photo and multi-lane 9MB sliced video`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val srcDir = File(context.cacheDir, "loopback_src").apply { mkdirs() }
+
+        val photoBytes = ByteArray(140 * 1024) { (it % 251).toByte() }
+        val photoFile = File(srcDir, "picker_photo.jpg").apply { writeBytes(photoBytes) }
+
+        val noteBytes = "سلام تست انتقال پایدار".toByteArray(Charsets.UTF_8)
+        val noteFile = File(srcDir, "note.txt").apply { writeBytes(noteBytes) }
+
+        val bigVideoBytes = ByteArray(9 * 1024 * 1024) { ((it * 7) % 253).toByte() }
+        val bigVideoFile = File(srcDir, "big_clip.mp4").apply { writeBytes(bigVideoBytes) }
+
+        // Intentional sizeBytes = 0L on photo to verify chunkFramed prevents desync/cancellation
+        val batch1 = listOf(
+            SelectedFileItem(
+                id = "f-photo",
+                uri = Uri.fromFile(photoFile),
+                name = "picker_photo.jpg",
+                sizeBytes = 0L,
+                mimeType = "image/jpeg",
+                category = FileCategory.IMAGE
+            ),
+            SelectedFileItem(
+                id = "f-note",
+                uri = Uri.fromFile(noteFile),
+                name = "note.txt",
+                sizeBytes = noteBytes.size.toLong(),
+                mimeType = "text/plain",
+                category = FileCategory.DOCUMENT
+            ),
+            SelectedFileItem(
+                id = "f-video",
+                uri = Uri.fromFile(bigVideoFile),
+                name = "big_clip.mp4",
+                sizeBytes = bigVideoBytes.size.toLong(),
+                mimeType = "video/mp4",
+                category = FileCategory.VIDEO
+            )
+        )
+
+        ServerSocket(0).use { server ->
+            val port = server.localPort
+            val acceptControl = async(Dispatchers.IO) { server.accept() }
+            val senderControl = Socket().apply { connect(InetSocketAddress("127.0.0.1", port), 3000) }
+            val receiverControl = acceptControl.await()
+
+            val acceptWorker = async(Dispatchers.IO) { server.accept() }
+            val senderWorker = Socket().apply { connect(InetSocketAddress("127.0.0.1", port), 3000) }
+            val receiverWorker = acceptWorker.await()
+
+            val receivedRecords = CopyOnWriteArrayList<TransferHistoryRecord>()
+            var batch1Completed = CompletableDeferred<TransferProgressState>()
+            val recvCancel = AtomicBoolean(false)
+            val sendCancel = AtomicBoolean(false)
+
+            val receiverCoordinator = TransferProtocol.ReceiveSessionCoordinator(
+                context = context,
+                peerName = "SenderPhone",
+                cancelFlag = recvCancel,
+                activeLaneCounter = { 2 },
+                storageConfigProvider = { StorageFolderConfig(folderName = "LoopbackTest") },
+                onBatchStarted = {},
+                onProgress = {},
+                onFileReceived = { rec -> receivedRecords.add(rec) },
+                onBatchCompleted = { state -> batch1Completed.complete(state) }
+            )
+
+            val recvControlJob = launch(Dispatchers.IO) {
+                receiverCoordinator.runSocketReceiveLoop(receiverControl, isControlLane = true)
+            }
+            val recvWorkerJob = launch(Dispatchers.IO) {
+                receiverCoordinator.runSocketReceiveLoop(receiverWorker, isControlLane = false)
+            }
+
+            try {
+                withTimeout(25_000) {
+                    val sentRecords = CopyOnWriteArrayList<TransferHistoryRecord>()
+                    TransferProtocol.sendBatchParallel(
+                        context = context,
+                        controlSocket = senderControl,
+                        allLanes = listOf(senderControl, senderWorker),
+                        senderName = "SenderPhone",
+                        peerName = "ReceiverPhone",
+                        files = batch1,
+                        cancelFlag = sendCancel,
+                        onProgress = {},
+                        onFileSent = { sentRecords.add(it) }
+                    )
+                    val completed1 = batch1Completed.await()
+                    assertEquals(3, completed1.completedCount)
+                    assertEquals(3, receivedRecords.size)
+                    assertEquals(3, sentRecords.size)
+
+                    val recvPhoto = receivedRecords.first { it.fileName == "picker_photo.jpg" }
+                    val recvNote = receivedRecords.first { it.fileName == "note.txt" }
+                    val recvVideo = receivedRecords.first { it.fileName == "big_clip.mp4" }
+
+                    assertEquals(photoBytes.size.toLong(), recvPhoto.sizeBytes)
+                    assertEquals(noteBytes.size.toLong(), recvNote.sizeBytes)
+                    assertEquals(bigVideoBytes.size.toLong(), recvVideo.sizeBytes)
+
+                    val savedPhotoBytes = FileStorageHelper.openInputStream(context, Uri.parse(recvPhoto.savedUriString))!!.use { it.readBytes() }
+                    assertArrayEquals(photoBytes, savedPhotoBytes)
+                    val savedVideoBytes = FileStorageHelper.openInputStream(context, Uri.parse(recvVideo.savedUriString))!!.use { it.readBytes() }
+                    assertArrayEquals(bigVideoBytes, savedVideoBytes)
+
+                    // Verify second batch works on the exact same connected sockets!
+                    batch1Completed = CompletableDeferred()
+                    val emptyFile = File(srcDir, "zero.bin").apply { writeBytes(ByteArray(0)) }
+                    TransferProtocol.sendBatchParallel(
+                        context = context,
+                        controlSocket = senderControl,
+                        allLanes = listOf(senderControl, senderWorker),
+                        senderName = "SenderPhone",
+                        peerName = "ReceiverPhone",
+                        files = listOf(
+                            SelectedFileItem(
+                                id = "f-zero",
+                                uri = Uri.fromFile(emptyFile),
+                                name = "zero.bin",
+                                sizeBytes = 0L,
+                                mimeType = "application/octet-stream",
+                                category = FileCategory.OTHER
+                            )
+                        ),
+                        cancelFlag = sendCancel,
+                        onProgress = {},
+                        onFileSent = {}
+                    )
+                    val completed2 = batch1Completed.await()
+                    assertEquals(1, completed2.completedCount)
+                    assertEquals(4, receivedRecords.size)
+                }
+            } finally {
+                recvControlJob.cancel()
+                recvWorkerJob.cancel()
+                runCatching { senderControl.close() }
+                runCatching { senderWorker.close() }
+                runCatching { receiverControl.close() }
+                runCatching { receiverWorker.close() }
+            }
+        }
+    }
+
+    @Test
+    fun `http bridge server and client round-trip upload and download accurately`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val srcDir = File(context.cacheDir, "bridge_src").apply { mkdirs() }
+        val payloadBytes = ByteArray(256 * 1024) { ((it * 13) % 251).toByte() }
+        val testFile = File(srcDir, "bridge_sample.bin").apply { writeBytes(payloadBytes) }
+        val item = SelectedFileItem(
+            id = "b-1",
+            uri = Uri.fromFile(testFile),
+            name = "bridge_sample.bin",
+            sizeBytes = payloadBytes.size.toLong(),
+            mimeType = "application/octet-stream",
+            category = FileCategory.OTHER
+        )
+
+        val uploadedRecords = CopyOnWriteArrayList<TransferHistoryRecord>()
+        val server = LocalHttpBridgeServer(
+            context = context,
+            storageConfigProvider = { StorageFolderConfig(folderName = "BridgeTest") },
+            onFilesReceived = { recs -> uploadedRecords.addAll(recs) }
+        )
+
+        try {
+            val port = server.start(
+                sendingMode = true,
+                files = listOf(item),
+                label = "TestBridgePeer"
+            )
+            assertNotNull(port)
+            val baseUrl = "http://127.0.0.1:$port"
+
+            // 1. Download flow
+            val entries = BridgeHttpClient.probeAndListRemoteFiles(baseUrl)
+            assertEquals(1, entries.size)
+            val dlRecord = BridgeHttpClient.downloadRemoteFile(
+                context = context,
+                entry = entries.first(),
+                storageConfig = StorageFolderConfig(folderName = "BridgeTest"),
+                peerLabel = "TestBridgePeer"
+            )
+            assertNotNull(dlRecord)
+            assertEquals(payloadBytes.size.toLong(), dlRecord!!.sizeBytes)
+            val dlBytes = FileStorageHelper.openInputStream(context, Uri.parse(dlRecord.savedUriString))!!.use { it.readBytes() }
+            assertArrayEquals(payloadBytes, dlBytes)
+
+            // 2. Upload flow (fixed Content-Length & buffered multipart parser)
+            val uploadedCount = BridgeHttpClient.uploadFilesToRemoteHttp(context, baseUrl, listOf(item))
+            assertEquals(1, uploadedCount)
+            assertEquals(1, uploadedRecords.size)
+            assertEquals(payloadBytes.size.toLong(), uploadedRecords.first().sizeBytes)
+            val upBytes = FileStorageHelper.openInputStream(context, Uri.parse(uploadedRecords.first().savedUriString))!!.use { it.readBytes() }
+            assertArrayEquals(payloadBytes, upBytes)
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `MainActivity opens and navigating to Radar activates discovery ready state`() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_radar").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("role_sender_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("scan_qr_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("role_receiver_tab").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("receiver_qr_card").performScrollTo().assertIsDisplayed()
+    }
 }
+

@@ -149,21 +149,37 @@ class LanNsdManager(private val context: Context) {
     private fun findLocalIpv4Address(): String? {
         return runCatching {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
-            var fallback: String? = null
+            var p2pFallback: String? = null
+            var otherFallback: String? = null
             for (intf in interfaces) {
                 if (!intf.isUp || intf.isLoopback) continue
+                val name = intf.name.lowercase()
+                if (name.startsWith("rmnet") ||
+                    name.startsWith("ccmni") ||
+                    name.startsWith("pdp") ||
+                    name.startsWith("clat") ||
+                    name.startsWith("tun") ||
+                    name.startsWith("ppp") ||
+                    name.startsWith("dummy") ||
+                    name.startsWith("v4-") ||
+                    name.startsWith("sit")
+                ) {
+                    continue
+                }
                 val addrs = intf.inetAddresses
                 for (addr in addrs) {
                     if (addr is Inet4Address && !addr.isLoopbackAddress) {
                         val ip = addr.hostAddress ?: continue
-                        if (intf.name.startsWith("wlan") || intf.name.startsWith("ap")) {
-                            return ip
+                        when {
+                            name.startsWith("wlan") || name.startsWith("swlan") ||
+                                name.startsWith("ap") || name.startsWith("eth") -> return ip
+                            name.startsWith("p2p") -> if (p2pFallback == null) p2pFallback = ip
+                            else -> if (otherFallback == null && addr.isSiteLocalAddress) otherFallback = ip
                         }
-                        if (fallback == null) fallback = ip
                     }
                 }
             }
-            fallback
+            p2pFallback ?: otherFallback
         }.getOrNull()
     }
 }

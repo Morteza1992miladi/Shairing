@@ -166,13 +166,19 @@ object BridgeHttpClient {
         item: SelectedFileItem
     ): Boolean {
         return runCatching {
-            val stream = if (item.uri.scheme.equals("file", ignoreCase = true)) {
-                item.uri.path?.let { File(it).inputStream() }
-            } else {
-                context.contentResolver.openInputStream(item.uri)
-            } ?: return false
+            val stream = FileStorageHelper.openInputStream(context, item.uri) ?: return false
 
+            val exactSize = resolveExactByteLength(context, item)
             val boundary = "SimpleShareBoundary${System.currentTimeMillis()}"
+            val safeName = item.name.replace("\"", "_")
+            val mime = item.mimeType.ifBlank { "application/octet-stream" }
+            val headerBytes = (
+                "--$boundary\r\n" +
+                    "Content-Disposition: form-data; name=\"files\"; filename=\"$safeName\"\r\n" +
+                    "Content-Type: $mime\r\n\r\n"
+                ).toByteArray(Charsets.UTF_8)
+            val footerBytes = "\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8)
+
             val conn = (URL(endpointUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
@@ -180,19 +186,16 @@ object BridgeHttpClient {
                 useCaches = false
                 connectTimeout = 6000
                 readTimeout = 30000
-                setChunkedStreamingMode(64 * 1024)
+                if (exactSize >= 0L) {
+                    setFixedLengthStreamingMode(headerBytes.size.toLong() + exactSize + footerBytes.size.toLong())
+                } else {
+                    setChunkedStreamingMode(64 * 1024)
+                }
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             }
 
             DataOutputStream(conn.outputStream).use { out ->
-                val safeName = item.name.replace("\"", "_")
-                val mime = item.mimeType.ifBlank { "application/octet-stream" }
-                out.writeBytes("--$boundary\r\n")
-                out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"")
-                out.write(safeName.toByteArray(Charsets.UTF_8))
-                out.writeBytes("\"\r\n")
-                out.writeBytes("Content-Type: $mime\r\n\r\n")
-
+                out.write(headerBytes)
                 stream.use { input ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
@@ -201,13 +204,29 @@ object BridgeHttpClient {
                         out.write(buf, 0, r)
                     }
                 }
-                out.writeBytes("\r\n--$boundary--\r\n")
+                out.write(footerBytes)
                 out.flush()
             }
             val code = conn.responseCode
             conn.disconnect()
             code in 200..302
         }.getOrDefault(false)
+    }
+
+    private fun resolveExactByteLength(context: Context, item: SelectedFileItem): Long {
+        if (item.uri.scheme.equals("file", ignoreCase = true)) {
+            val file = item.uri.path?.let { File(it) }
+            if (file != null && file.exists()) return file.length()
+        }
+        val afdLen = runCatching {
+            context.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { it.length }
+        }.getOrNull()
+        if (afdLen != null && afdLen >= 0L) return afdLen
+        val pfdLen = runCatching {
+            context.contentResolver.openFileDescriptor(item.uri, "r")?.use { it.statSize }
+        }.getOrNull()
+        if (pfdLen != null && pfdLen >= 0L) return pfdLen
+        return -1L
     }
 
     private fun tryFetchJsonList(baseUrl: String): List<RemoteBridgeFileEntry> {

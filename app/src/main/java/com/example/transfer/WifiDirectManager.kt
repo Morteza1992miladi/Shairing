@@ -180,7 +180,7 @@ class WifiDirectManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun createReceiverGroup() {
+    fun createReceiverGroup(retryAttempt: Int = 0) {
         val mgr = manager ?: return
         val ch = channel ?: return
         if (!hasRequiredPermission()) return
@@ -203,7 +203,12 @@ class WifiDirectManager(private val context: Context) {
                     }
 
                     override fun onFailure(reason: Int) {
-                        // Fallback: still keep discovery / LAN NSD active
+                        if (reason == WifiP2pManager.BUSY && retryAttempt == 0) {
+                            stopDiscovery()
+                            android.os.Handler(Looper.getMainLooper()).postDelayed({
+                                createReceiverGroup(retryAttempt = 1)
+                            }, 600L)
+                        }
                     }
                 })
             } else {

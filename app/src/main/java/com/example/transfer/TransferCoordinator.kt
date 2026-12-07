@@ -190,6 +190,7 @@ class TransferCoordinator(
     }
 
     fun activateReceiverMode() {
+        cancelFlag.set(false)
         _role.value = TransferRole.RECEIVER
         _statusError.value = null
         _phase.value = ConnectionPhase.ADVERTISING
@@ -205,6 +206,7 @@ class TransferCoordinator(
     }
 
     fun activateSenderDiscovery() {
+        cancelFlag.set(false)
         _role.value = TransferRole.SENDER
         _statusError.value = null
         _phase.value = ConnectionPhase.DISCOVERING
@@ -223,6 +225,7 @@ class TransferCoordinator(
     }
 
     fun connectToPeer(peer: DiscoveredPeer) {
+        cancelFlag.set(false)
         _statusError.value = null
         _phase.value = ConnectionPhase.CONNECTING
 
@@ -246,6 +249,7 @@ class TransferCoordinator(
     fun connectByManualIp(ipAddress: String, port: Int = TransferProtocol.PORT_LAN) {
         val cleanIp = ipAddress.trim()
         if (cleanIp.isEmpty()) return
+        cancelFlag.set(false)
         _statusError.value = null
         _phase.value = ConnectionPhase.CONNECTING
         connectTcpSocket(cleanIp, port)
@@ -257,6 +261,7 @@ class TransferCoordinator(
             _statusError.value = lctx().getString(R.string.radar_qr_invalid)
             return
         }
+        cancelFlag.set(false)
         _statusError.value = null
         _phase.value = ConnectionPhase.CONNECTING
 
@@ -444,6 +449,7 @@ class TransferCoordinator(
         p2pWatcherJob = scope.launch {
             wifiDirectManager.connectionInfo.collect { info ->
                 if (info != null && info.groupFormed) {
+                    lanNsdManager.refreshLocalIp()
                     if (info.isGroupOwner) {
                         startServerListeners()
                     } else {
@@ -488,20 +494,27 @@ class TransferCoordinator(
         }
     }
 
-    private fun tryConnectTcpSocket(host: String, port: Int, timeoutMs: Int): Boolean {
-        return runCatching {
-            val socket = Socket()
+    private suspend fun tryConnectTcpSocket(host: String, port: Int, timeoutMs: Int): Boolean {
+        val socket = Socket()
+        return try {
             TransferProtocol.configureHighSpeedSocket(socket)
             socket.connect(InetSocketAddress(host, port), timeoutMs)
+            socket.soTimeout = timeoutMs
             val sessionId = UUID.randomUUID().toString()
-            handleControlSocketConnected(
+            val ok = handleControlSocketConnected(
                 socket = socket,
                 sessionId = sessionId,
                 remoteHostForWorkers = host,
                 remotePortForWorkers = port
             )
-            true
-        }.getOrDefault(false)
+            if (ok) {
+                runCatching { socket.soTimeout = 0 }
+            }
+            ok
+        } catch (_: Exception) {
+            runCatching { socket.close() }
+            false
+        }
     }
 
     private fun handleIncomingAcceptedSocket(socket: Socket) {
@@ -562,64 +575,63 @@ class TransferCoordinator(
         }
     }
 
-    private fun handleControlSocketConnected(
+    private suspend fun handleControlSocketConnected(
         socket: Socket,
         sessionId: String,
         remoteHostForWorkers: String,
         remotePortForWorkers: Int
-    ) {
+    ): Boolean {
         if (activeControlSocket?.isConnected == true && activeControlSocket?.isClosed == false) {
             runCatching { socket.close() }
-            return
+            return false
         }
-        scope.launch {
-            try {
-                val myName = prefsRepo.deviceNickname.first()
-                val allowProfileDl = prefsRepo.allowProfileDownload.first()
-                val avatarBase64 = FileStorageHelper.encodeAvatarThumbnailBase64(prefsRepo.profilePhotoPath.first())
-                val out = DataOutputStream(socket.getOutputStream())
-                val input = DataInputStream(socket.getInputStream())
+        return try {
+            val myName = prefsRepo.deviceNickname.first()
+            val allowProfileDl = prefsRepo.allowProfileDownload.first()
+            val avatarBase64 = FileStorageHelper.encodeAvatarThumbnailBase64(prefsRepo.profilePhotoPath.first())
+            val out = DataOutputStream(socket.getOutputStream())
+            val input = DataInputStream(socket.getInputStream())
 
-                TransferProtocol.writeHandshake(
-                    out,
-                    WireHandshake(
-                        deviceName = myName,
-                        role = _role.value.name,
-                        protocolVersion = 2,
-                        sessionId = sessionId,
-                        laneIndex = 0,
-                        allowProfileDownload = allowProfileDl,
-                        profilePhotoBase64 = avatarBase64
-                    )
-                )
-                val remoteHandshake = TransferProtocol.readHandshake(input, context)
-                val peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
-                _connectedPeerProfile.value = PeerProfileInfo(
-                    deviceName = peerName,
-                    allowDownload = remoteHandshake.allowProfileDownload,
-                    photoBase64 = remoteHandshake.profilePhotoBase64
-                )
-
-                startControlSessionLoop(
-                    socket = socket,
+            TransferProtocol.writeHandshake(
+                out,
+                WireHandshake(
+                    deviceName = myName,
+                    role = _role.value.name,
+                    protocolVersion = 2,
                     sessionId = sessionId,
-                    peerName = peerName
+                    laneIndex = 0,
+                    allowProfileDownload = allowProfileDl,
+                    profilePhotoBase64 = avatarBase64
                 )
+            )
+            val remoteHandshake = TransferProtocol.readHandshake(input, context)
+            runCatching { socket.soTimeout = 0 }
+            val peerName = remoteHandshake.deviceName.ifBlank { lctx().getString(R.string.default_peer_name) }
+            _connectedPeerProfile.value = PeerProfileInfo(
+                deviceName = peerName,
+                allowDownload = remoteHandshake.allowProfileDownload,
+                photoBase64 = remoteHandshake.profilePhotoBase64
+            )
 
-                // Spawn parallel worker TCP lanes in background for max hardware speed
-                if (remoteHandshake.protocolVersion >= 2) {
-                    spawnParallelWorkerLanes(
-                        host = remoteHostForWorkers,
-                        port = remotePortForWorkers,
-                        sessionId = sessionId,
-                        myName = myName
-                    )
-                }
-            } catch (e: Exception) {
-                _statusError.value = lctx().getString(R.string.err_session_failed)
-                _phase.value = ConnectionPhase.ERROR
-                closeActiveSockets()
+            startControlSessionLoop(
+                socket = socket,
+                sessionId = sessionId,
+                peerName = peerName
+            )
+
+            // Spawn parallel worker TCP lanes in background for max hardware speed
+            if (remoteHandshake.protocolVersion >= 2) {
+                spawnParallelWorkerLanes(
+                    host = remoteHostForWorkers,
+                    port = remotePortForWorkers,
+                    sessionId = sessionId,
+                    myName = myName
+                )
             }
+            true
+        } catch (_: Exception) {
+            runCatching { socket.close() }
+            false
         }
     }
 
@@ -663,8 +675,10 @@ class TransferCoordinator(
         _activeLanesCount.value = 1 + workerSockets.size
         val coordinator = activeReceiveCoordinator ?: return
         val job = scope.launch {
-            runCatching {
+            try {
                 coordinator.runSocketReceiveLoop(worker, isControlLane = false)
+            } catch (t: Throwable) {
+                coordinator.failBatch(t)
             }
         }
         workerJobs.add(job)
@@ -675,6 +689,8 @@ class TransferCoordinator(
         sessionId: String,
         peerName: String
     ) {
+        cancelFlag.set(false)
+        lanNsdManager.refreshLocalIp()
         activeControlSocket = socket
         activeSessionId = sessionId
         _connectedPeerName.value = peerName
@@ -731,8 +747,10 @@ class TransferCoordinator(
         // Attach receive loops to any already-connected worker lanes
         workerSockets.forEach { worker ->
             val job = scope.launch {
-                runCatching {
+                try {
                     receiveCoordinator.runSocketReceiveLoop(worker, isControlLane = false)
+                } catch (t: Throwable) {
+                    receiveCoordinator.failBatch(t)
                 }
             }
             workerJobs.add(job)
@@ -745,6 +763,13 @@ class TransferCoordinator(
                     sendQueuedFiles()
                 }
                 receiveCoordinator.runSocketReceiveLoop(socket, isControlLane = true)
+                // Clean peer EOF when idle: return to discovery/advertising cleanly
+                powerLock.release()
+                TransferForegroundService.stop(context)
+                closeActiveSockets()
+                if (_phase.value != ConnectionPhase.TRANSFERRING && _phase.value != ConnectionPhase.COMPLETED) {
+                    refreshDiscovery()
+                }
             } catch (e: TransferCancelledException) {
                 powerLock.release()
                 TransferForegroundService.stop(context)
@@ -754,17 +779,14 @@ class TransferCoordinator(
                 receiveCoordinator.discardAllActiveSlices()
                 powerLock.release()
                 TransferForegroundService.stop(context)
-                if (_phase.value == ConnectionPhase.TRANSFERRING) {
+                val wasTransferring = _phase.value == ConnectionPhase.TRANSFERRING
+                closeActiveSockets()
+                if (wasTransferring) {
                     _statusError.value = lctx().getString(R.string.err_transfer_disconnected)
                     _phase.value = ConnectionPhase.ERROR
                 } else {
-                    _phase.value = if (_role.value == TransferRole.RECEIVER) {
-                        ConnectionPhase.ADVERTISING
-                    } else {
-                        ConnectionPhase.DISCOVERING
-                    }
+                    refreshDiscovery()
                 }
-                closeActiveSockets()
             }
         }
     }

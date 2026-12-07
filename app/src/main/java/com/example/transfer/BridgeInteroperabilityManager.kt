@@ -164,6 +164,7 @@ object BridgeInteroperabilityManager {
                     putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
                 }
             }
+            attachClipData(context, intent, uris)
             intent.setPackage(target.packageName)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -190,6 +191,7 @@ object BridgeInteroperabilityManager {
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             }
         }.apply {
+            attachClipData(context, this, uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
@@ -204,10 +206,20 @@ object BridgeInteroperabilityManager {
         return runCatching {
             val chooser = Intent.createChooser(btIntent, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(chooser)
             true
         }.getOrDefault(false)
+    }
+
+    private fun attachClipData(context: Context, intent: Intent, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val clip = ClipData.newUri(context.contentResolver, "files", uris.first())
+        for (i in 1 until uris.size) {
+            clip.addItem(ClipData.Item(uris[i]))
+        }
+        intent.clipData = clip
     }
 
     private fun toShareableUris(context: Context, files: List<SelectedFileItem>): List<Uri> {

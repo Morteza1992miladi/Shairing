@@ -257,6 +257,14 @@ object FileStorageHelper {
                         }
                     }
                 }
+
+                if (sizeBytes <= 0L) {
+                    runCatching {
+                        resolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                            if (pfd.statSize > 0L) sizeBytes = pfd.statSize
+                        }
+                    }
+                }
             }
 
             val resolvedName = displayName?.takeIf { it.isNotBlank() }
@@ -278,6 +286,25 @@ object FileStorageHelper {
                 category = category
             )
         }.getOrNull()
+    }
+
+    fun openInputStream(context: Context, uri: Uri): java.io.InputStream? {
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val file = uri.path?.let { File(it) } ?: return null
+            return runCatching { file.inputStream() }.getOrNull()
+        }
+        return runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+    }
+
+    fun openReadOnlyParcelFileDescriptor(context: Context, uri: Uri): android.os.ParcelFileDescriptor? {
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val file = uri.path?.let { File(it) } ?: return null
+            if (!file.exists()) return null
+            return runCatching {
+                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            }.getOrNull()
+        }
+        return runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
     }
 
     fun createIncomingSeekableDestination(
@@ -376,28 +403,86 @@ object FileStorageHelper {
             }
 
             val resolver = context.contentResolver
-            val insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            val insertedUri = runCatching {
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            }.getOrNull()
             if (insertedUri != null) {
                 val pfd = runCatching { resolver.openFileDescriptor(insertedUri, "rw") }.getOrNull()
                 if (pfd != null) {
                     val fos = java.io.FileOutputStream(pfd.fileDescriptor)
+                    val ch = fos.channel
+                    if (runCatching { ch.position() }.isSuccess) {
+                        return SeekableIncomingDestination(
+                            uri = insertedUri,
+                            pfd = pfd,
+                            fileChannel = ch,
+                            finalizeFile = {
+                                runCatching { fos.close() }
+                                runCatching { pfd.close() }
+                                runCatching {
+                                    val doneValues = ContentValues().apply {
+                                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                    }
+                                    resolver.update(insertedUri, doneValues, null, null)
+                                }
+                            },
+                            discardFile = {
+                                runCatching { fos.close() }
+                                runCatching { pfd.close() }
+                                runCatching { resolver.delete(insertedUri, null, null) }
+                            }
+                        )
+                    } else {
+                        runCatching { fos.close() }
+                        runCatching { pfd.close() }
+                    }
+                }
+
+                // Verify MediaStore provider supports opening write stream before committing to its URI
+                val canWriteStream = runCatching {
+                    resolver.openFileDescriptor(insertedUri, "w")?.use { true } ?: false
+                }.getOrDefault(false)
+
+                if (canWriteStream) {
+                    // Staging fallback when MediaStore PFD does not support random-write FileChannel
+                    val stageDir = File(context.cacheDir, "ms_stage").apply { if (!exists()) mkdirs() }
+                    val stageFile = uniqueFile(stageDir, safeName)
+                    val raf = RandomAccessFile(stageFile, "rw")
+                    val stagePfd = android.os.ParcelFileDescriptor.open(
+                        stageFile,
+                        android.os.ParcelFileDescriptor.MODE_READ_WRITE
+                    )
                     return SeekableIncomingDestination(
                         uri = insertedUri,
-                        pfd = pfd,
-                        fileChannel = fos.channel,
+                        pfd = stagePfd,
+                        fileChannel = raf.channel,
                         finalizeFile = {
-                            runCatching { fos.close() }
-                            runCatching { pfd.close() }
+                            runCatching { raf.close() }
+                            runCatching { stagePfd.close() }
+                            var copied = false
                             runCatching {
-                                val doneValues = ContentValues().apply {
-                                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                resolver.openOutputStream(insertedUri)?.use { out ->
+                                    stageFile.inputStream().use { input -> input.copyTo(out) }
+                                    out.flush()
+                                    copied = true
                                 }
-                                resolver.update(insertedUri, doneValues, null, null)
                             }
+                            if (copied) {
+                                runCatching {
+                                    val doneValues = ContentValues().apply {
+                                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                    }
+                                    resolver.update(insertedUri, doneValues, null, null)
+                                }
+                            } else {
+                                runCatching { resolver.delete(insertedUri, null, null) }
+                            }
+                            runCatching { stageFile.delete() }
                         },
                         discardFile = {
-                            runCatching { fos.close() }
-                            runCatching { pfd.close() }
+                            runCatching { raf.close() }
+                            runCatching { stagePfd.close() }
+                            runCatching { stageFile.delete() }
                             runCatching { resolver.delete(insertedUri, null, null) }
                         }
                     )
@@ -405,20 +490,21 @@ object FileStorageHelper {
                     runCatching { resolver.delete(insertedUri, null, null) }
                 }
             }
-            return null
         }
 
-        // 3. Fallback for API 24-28
+        // 3. Fallback for API 24-28 or unwritable MediaStore
         val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "$mainFolder/$subFolder")
         if (!baseDir.exists()) baseDir.mkdirs()
         val targetFile = uniqueFile(baseDir, safeName)
         val raf = RandomAccessFile(targetFile, "rw")
         val pfd = android.os.ParcelFileDescriptor.open(targetFile, android.os.ParcelFileDescriptor.MODE_READ_WRITE)
-        val contentUri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            targetFile
-        )
+        val contentUri = runCatching {
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                targetFile
+            )
+        }.getOrElse { Uri.fromFile(targetFile) }
         return SeekableIncomingDestination(
             uri = contentUri,
             pfd = pfd,
@@ -481,9 +567,11 @@ object FileStorageHelper {
             }
 
             val resolver = context.contentResolver
-            val insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            val insertedUri = runCatching {
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            }.getOrNull()
             if (insertedUri != null) {
-                val stream = resolver.openOutputStream(insertedUri)
+                val stream = runCatching { resolver.openOutputStream(insertedUri) }.getOrNull()
                 if (stream != null) {
                     return IncomingFileDestination(
                         uri = insertedUri,
@@ -506,16 +594,18 @@ object FileStorageHelper {
             }
         }
 
-        // 3. Fallback for API 24-28 (Zero storage permissions via app external files dir + FileProvider)
+        // 3. Fallback for API 24-28 or unwritable MediaStore (Zero storage permissions via app external files dir + FileProvider)
         val baseDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "$mainFolder/$subFolder")
         if (!baseDir.exists()) baseDir.mkdirs()
         val targetFile = uniqueFile(baseDir, safeName)
         val outputStream = targetFile.outputStream()
-        val contentUri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            targetFile
-        )
+        val contentUri = runCatching {
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                targetFile
+            )
+        }.getOrElse { Uri.fromFile(targetFile) }
 
         return IncomingFileDestination(
             uri = contentUri,
@@ -608,12 +698,14 @@ object FileStorageHelper {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = mimeType.ifBlank { "*/*" }
                 putExtra(Intent.EXTRA_STREAM, shareUri)
+                clipData = android.content.ClipData.newUri(context.contentResolver, "file", shareUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooserTitle = AppLanguageHelper.createLocalizedContext(context)
                 .getString(R.string.share_file_chooser)
             val chooser = Intent.createChooser(intent, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(chooser)
             true
@@ -636,23 +728,25 @@ object FileStorageHelper {
     }
 
     fun formatBytes(bytes: Long): String {
+        val symbols = java.text.DecimalFormatSymbols(java.util.Locale.US)
         if (bytes < 1024L) return "$bytes B"
         val kb = bytes / 1024.0
-        if (kb < 1024.0) return "${DecimalFormat("0.#").format(kb)} KB"
+        if (kb < 1024.0) return "${DecimalFormat("0.#", symbols).format(kb)} KB"
         val mb = kb / 1024.0
-        if (mb < 1024.0) return "${DecimalFormat("0.##").format(mb)} MB"
+        if (mb < 1024.0) return "${DecimalFormat("0.##", symbols).format(mb)} MB"
         val gb = mb / 1024.0
-        return "${DecimalFormat("0.##").format(gb)} GB"
+        return "${DecimalFormat("0.##", symbols).format(gb)} GB"
     }
 
     fun formatSpeed(bytesPerSec: Double): String {
+        val symbols = java.text.DecimalFormatSymbols(java.util.Locale.US)
         if (bytesPerSec <= 0.0) return "0 MB/s"
         val mbPerSec = bytesPerSec / (1024.0 * 1024.0)
         return if (mbPerSec >= 1.0) {
-            "${DecimalFormat("0.0").format(mbPerSec)} MB/s"
+            "${DecimalFormat("0.0", symbols).format(mbPerSec)} MB/s"
         } else {
             val kbPerSec = bytesPerSec / 1024.0
-            "${DecimalFormat("0").format(kbPerSec)} KB/s"
+            "${DecimalFormat("0", symbols).format(kbPerSec)} KB/s"
         }
     }
 

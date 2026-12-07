@@ -209,7 +209,8 @@ data class WireManifestItem(
     val sizeBytes: Long,
     val category: FileCategory,
     val chunkCount: Int = 1,
-    val apkPackageName: String = ""
+    val apkPackageName: String = "",
+    val chunkFramed: Boolean = false
 )
 
 @Serializable

@@ -153,7 +153,7 @@ object TransferProtocol {
         for ((index, item) in files.withIndex()) {
             var usedSlicing = false
             if (laneCount > 1 && item.sizeBytes >= SLICE_THRESHOLD_BYTES) {
-                val pfd = runCatching { context.contentResolver.openFileDescriptor(item.uri, "r") }.getOrNull()
+                val pfd = FileStorageHelper.openReadOnlyParcelFileDescriptor(context, item.uri)
                 if (pfd != null) {
                     val fis = FileInputStream(pfd.fileDescriptor)
                     val channel = fis.channel
@@ -208,7 +208,8 @@ object TransferProtocol {
                     sizeBytes = item.sizeBytes,
                     category = item.category,
                     chunkCount = 1,
-                    apkPackageName = item.apkPackageName
+                    apkPackageName = item.apkPackageName,
+                    chunkFramed = true
                 )
                 workItems += SendWorkItem.WholeFile(item = item, index = index)
             }
@@ -338,26 +339,30 @@ object TransferProtocol {
                                     val headerBytes = json.encodeToString(manifestItems[work.index]).toByteArray(Charsets.UTF_8)
                                     val fileStartNanos = System.nanoTime()
 
-                                    val inputStream = context.contentResolver.openInputStream(item.uri)
+                                    val inputStream = FileStorageHelper.openInputStream(context, item.uri)
                                         ?: throw IllegalStateException(lctx.getString(R.string.err_read_file, item.name))
 
                                     val dataQueue = Channel<Pair<ByteArray, Int>>(3)
                                     val fileTransferred = AtomicLong(0L)
 
                                     val readerJob = launch(Dispatchers.IO) {
-                                        inputStream.use { stream ->
-                                            val bufferedIn = BufferedInputStream(stream, IO_BUFFER_SIZE)
-                                            while (isActive && !cancelFlag.get()) {
-                                                val buf = bufferPool.receive()
-                                                val read = bufferedIn.read(buf)
-                                                if (read <= 0) {
-                                                    bufferPool.trySend(buf)
-                                                    break
+                                        try {
+                                            inputStream.use { stream ->
+                                                val bufferedIn = BufferedInputStream(stream, IO_BUFFER_SIZE)
+                                                while (isActive && !cancelFlag.get()) {
+                                                    val buf = bufferPool.receive()
+                                                    val read = bufferedIn.read(buf)
+                                                    if (read <= 0) {
+                                                        bufferPool.trySend(buf)
+                                                        break
+                                                    }
+                                                    dataQueue.send(buf to read)
                                                 }
-                                                dataQueue.send(buf to read)
                                             }
+                                            dataQueue.close()
+                                        } catch (t: Throwable) {
+                                            dataQueue.close(t)
                                         }
-                                        dataQueue.close()
                                     }
 
                                     try {
@@ -369,12 +374,14 @@ object TransferProtocol {
                                                         bufferPool.trySend(buf)
                                                         throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
                                                     }
+                                                    out.writeInt(len)
                                                     out.write(buf, 0, len)
                                                     bufferPool.trySend(buf)
                                                     val fBytes = fileTransferred.addAndGet(len.toLong())
                                                     totalTransferred.addAndGet(len.toLong())
-                                                    reportProgress(item.name, work.index, fBytes, item.sizeBytes)
+                                                    reportProgress(item.name, work.index, fBytes, item.sizeBytes.coerceAtLeast(fBytes))
                                                 }
+                                                out.writeInt(0) // End-of-file sentinel for chunkFramed stream
                                                 out.flush()
                                             }
                                         } else {
@@ -384,12 +391,14 @@ object TransferProtocol {
                                                     bufferPool.trySend(buf)
                                                     throw TransferCancelledException(lctx.getString(R.string.err_transfer_cancelled))
                                                 }
+                                                out.writeInt(len)
                                                 out.write(buf, 0, len)
                                                 bufferPool.trySend(buf)
                                                 val fBytes = fileTransferred.addAndGet(len.toLong())
                                                 totalTransferred.addAndGet(len.toLong())
-                                                reportProgress(item.name, work.index, fBytes, item.sizeBytes)
+                                                reportProgress(item.name, work.index, fBytes, item.sizeBytes.coerceAtLeast(fBytes))
                                             }
+                                            out.writeInt(0) // End-of-file sentinel for chunkFramed stream
                                             out.flush()
                                         }
                                         readerJob.join()
@@ -657,6 +666,10 @@ object TransferProtocol {
             }
         }
 
+        fun failBatch(cause: Throwable) {
+            batchCompletionSignal?.completeExceptionally(cause)
+        }
+
         suspend fun runSocketReceiveLoop(socket: Socket, isControlLane: Boolean) = withContext(Dispatchers.IO) {
             val input = DataInputStream(BufferedInputStream(socket.getInputStream(), IO_BUFFER_SIZE))
             val bufferPool = Channel<ByteArray>(4)
@@ -667,6 +680,8 @@ object TransferProtocol {
                     input.readByte()
                 } catch (_: EOFException) {
                     break
+                } catch (e: java.net.SocketException) {
+                    if (socket.isClosed || !currentCoroutineContext().isActive) break else throw e
                 }
 
                 when (packetType) {
@@ -725,49 +740,90 @@ object TransferProtocol {
                             storageConfig = storageCfg
                         )
 
-                        var remaining = item.sizeBytes
                         var fileReceived = 0L
                         val fileStartNanos = System.nanoTime()
                         var completedCleanly = false
 
                         val writeQueue = Channel<Pair<ByteArray, Int>>(3)
-                        val writerJob = CoroutineScope(Dispatchers.IO).launch {
-                            destination.outputStream.buffered(IO_BUFFER_SIZE).use { fileOut ->
-                                for ((buf, len) in writeQueue) {
-                                    fileOut.write(buf, 0, len)
-                                    bufferPool.trySend(buf)
+                        val writerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+                        coroutineScope {
+                            val writerJob = launch(Dispatchers.IO) {
+                                try {
+                                    destination.outputStream.buffered(IO_BUFFER_SIZE).use { fileOut ->
+                                        for ((buf, len) in writeQueue) {
+                                            fileOut.write(buf, 0, len)
+                                            bufferPool.trySend(buf)
+                                        }
+                                        fileOut.flush()
+                                    }
+                                } catch (t: Throwable) {
+                                    writerError.set(t)
+                                    writeQueue.close(t)
                                 }
-                                fileOut.flush()
                             }
-                        }
 
-                        try {
-                            while (remaining > 0L) {
-                                if (cancelFlag.get() || !currentCoroutineContext().isActive) {
-                                    throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
+                            try {
+                                if (item.chunkFramed) {
+                                    while (true) {
+                                        if (cancelFlag.get() || !currentCoroutineContext().isActive) {
+                                            throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
+                                        }
+                                        val chunkLen = input.readInt()
+                                        if (chunkLen == 0) break
+                                        if (chunkLen < 0 || chunkLen > 16 * 1024 * 1024) {
+                                            throw IllegalStateException(lctx().getString(R.string.err_invalid_packet))
+                                        }
+                                        var chunkRemaining = chunkLen
+                                        while (chunkRemaining > 0) {
+                                            if (cancelFlag.get() || !currentCoroutineContext().isActive) {
+                                                throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
+                                            }
+                                            val buf = bufferPool.receive()
+                                            val toRead = minOf(buf.size, chunkRemaining)
+                                            try {
+                                                input.readFully(buf, 0, toRead)
+                                            } catch (t: Throwable) {
+                                                bufferPool.trySend(buf)
+                                                throw t
+                                            }
+                                            writeQueue.send(buf to toRead)
+                                            chunkRemaining -= toRead
+                                            fileReceived += toRead
+                                            totalReceived.addAndGet(toRead.toLong())
+                                            reportProgress(item.name, fileReceived, item.sizeBytes.coerceAtLeast(fileReceived))
+                                        }
+                                    }
+                                } else {
+                                    var remaining = item.sizeBytes
+                                    while (remaining > 0L) {
+                                        if (cancelFlag.get() || !currentCoroutineContext().isActive) {
+                                            throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
+                                        }
+                                        val buf = bufferPool.receive()
+                                        val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                                        val read = input.read(buf, 0, toRead)
+                                        if (read < 0) {
+                                            bufferPool.trySend(buf)
+                                            throw EOFException(lctx().getString(R.string.err_eof_file))
+                                        }
+                                        writeQueue.send(buf to read)
+                                        remaining -= read
+                                        fileReceived += read
+                                        totalReceived.addAndGet(read.toLong())
+                                        reportProgress(item.name, fileReceived, item.sizeBytes)
+                                    }
                                 }
-                                val buf = bufferPool.receive()
-                                val toRead = minOf(buf.size.toLong(), remaining).toInt()
-                                val read = input.read(buf, 0, toRead)
-                                if (read < 0) {
-                                    bufferPool.trySend(buf)
-                                    throw EOFException(lctx().getString(R.string.err_eof_file))
+                                writeQueue.close()
+                                writerJob.join()
+                                writerError.get()?.let { throw it }
+                                destination.finalizeFile()
+                                completedCleanly = true
+                            } finally {
+                                writeQueue.close()
+                                if (!completedCleanly) {
+                                    writerJob.cancel()
+                                    destination.discardFile()
                                 }
-                                writeQueue.send(buf to read)
-                                remaining -= read
-                                fileReceived += read
-                                totalReceived.addAndGet(read.toLong())
-                                reportProgress(item.name, fileReceived, item.sizeBytes)
-                            }
-                            writeQueue.close()
-                            writerJob.join()
-                            destination.finalizeFile()
-                            completedCleanly = true
-                        } finally {
-                            writeQueue.close()
-                            if (!completedCleanly) {
-                                writerJob.cancel()
-                                destination.discardFile()
                             }
                         }
 
@@ -904,7 +960,9 @@ object TransferProtocol {
 
                     PACKET_CANCEL -> {
                         discardAllActiveSlices()
-                        throw TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
+                        val cancelEx = TransferCancelledException(lctx().getString(R.string.err_transfer_cancelled))
+                        batchCompletionSignal?.completeExceptionally(cancelEx)
+                        throw cancelEx
                     }
 
                     PACKET_GOODBYE -> break

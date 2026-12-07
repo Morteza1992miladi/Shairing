@@ -30,6 +30,9 @@ class TransferForegroundService : Service() {
         const val EXTRA_TEXT = "extra_text"
         const val EXTRA_PROGRESS = "extra_progress"
 
+        @Volatile
+        private var isRunning = false
+
         var onCancelRequested: (() -> Unit)? = null
 
         fun startOrUpdate(
@@ -53,19 +56,23 @@ class TransferForegroundService : Service() {
                 putExtra(EXTRA_PROGRESS, progressPercent)
             }
             runCatching {
+                isRunning = true
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
+            }.onFailure {
+                isRunning = false
             }
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context, TransferForegroundService::class.java).apply {
-                action = ACTION_STOP
+            if (!isRunning) return
+            isRunning = false
+            runCatching {
+                context.stopService(Intent(context, TransferForegroundService::class.java))
             }
-            runCatching { context.startService(intent) }
         }
     }
 
@@ -86,6 +93,7 @@ class TransferForegroundService : Service() {
             }
 
             else -> {
+                isRunning = true
                 val localized = AppLanguageHelper.createLocalizedContext(this)
                 val title = intent?.getStringExtra(EXTRA_TITLE) ?: localized.getString(R.string.notif_waiting)
                 val text = intent?.getStringExtra(EXTRA_TEXT) ?: ""
@@ -105,10 +113,17 @@ class TransferForegroundService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onDestroy() {
+        isRunning = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun stopSelfClean() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        isRunning = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }
 

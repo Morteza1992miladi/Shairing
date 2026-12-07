@@ -20,6 +20,7 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.io.PushbackInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -158,7 +159,21 @@ class LocalHttpBridgeServer(
                     method == "POST" && path == "/upload" -> {
                         val contentType = headers["content-type"].orEmpty()
                         val contentLength = headers["content-length"]?.toLongOrNull() ?: -1L
-                        val count = handleUploadRequest(input, contentType, contentLength, query)
+                        val isChunked = headers["transfer-encoding"]
+                            ?.contains("chunked", ignoreCase = true) == true
+                        val bodyStream: InputStream = if (isChunked) {
+                            ChunkedInputStream(input)
+                        } else {
+                            input
+                        }
+                        val pushbackBody = PushbackInputStream(bodyStream, 128 * 1024)
+                        val count = handleUploadRequest(
+                            input = pushbackBody,
+                            contentType = contentType,
+                            contentLength = contentLength,
+                            isChunked = isChunked,
+                            query = query
+                        )
                         if (count > 0) {
                             _receivedCount.value += count
                             val lctx = AppLanguageHelper.createLocalizedContext(context)
@@ -216,9 +231,10 @@ class LocalHttpBridgeServer(
     }
 
     private suspend fun handleUploadRequest(
-        input: BufferedInputStream,
+        input: PushbackInputStream,
         contentType: String,
         contentLength: Long,
+        isChunked: Boolean,
         query: String
     ): Int {
         val boundaryMatch = Regex("boundary=([^;]+)", RegexOption.IGNORE_CASE).find(contentType)
@@ -230,22 +246,28 @@ class LocalHttpBridgeServer(
                 ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
                 ?.takeIf { it.isNotBlank() }
                 ?: "received_${System.currentTimeMillis()}"
-            if (contentLength <= 0L) return 0
+            if (!isChunked && contentLength <= 0L) return 0
             val cfg = storageConfigProvider()
             val cat = FileStorageHelper.categorize("*/*", fileName)
             val dest = FileStorageHelper.createIncomingDestination(context, fileName, "*/*", cat, cfg)
-            var remaining = contentLength
+            var remaining = if (isChunked) Long.MAX_VALUE else contentLength
+            var writtenTotal = 0L
             val buf = ByteArray(64 * 1024)
             try {
                 dest.outputStream.use { out ->
-                    while (remaining > 0) {
-                        val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    while (remaining > 0L) {
+                        val toRead = if (isChunked) buf.size else minOf(buf.size.toLong(), remaining).toInt()
                         val r = input.read(buf, 0, toRead)
                         if (r <= 0) break
                         out.write(buf, 0, r)
-                        remaining -= r
+                        writtenTotal += r
+                        if (!isChunked) remaining -= r
                     }
                     out.flush()
+                }
+                if (writtenTotal <= 0L) {
+                    dest.discardFile()
+                    return 0
                 }
                 dest.finalizeFile()
                 onFilesReceived(
@@ -253,7 +275,7 @@ class LocalHttpBridgeServer(
                         TransferHistoryRecord(
                             id = UUID.randomUUID().toString(),
                             fileName = fileName,
-                            sizeBytes = contentLength,
+                            sizeBytes = writtenTotal,
                             mimeType = "application/octet-stream",
                             category = cat,
                             peerName = peerLabel,
@@ -272,11 +294,9 @@ class LocalHttpBridgeServer(
 
         val boundary = boundaryMatch.groupValues[1].trim().trim('"')
         val boundaryBytes = "--$boundary".toByteArray(Charsets.ISO_8859_1)
-        val endBoundaryBytes = "--$boundary--".toByteArray(Charsets.ISO_8859_1)
         val storageCfg = storageConfigProvider()
         val records = ArrayList<TransferHistoryRecord>()
 
-        // Read bounded multipart body carefully into streaming boundary chunks
         // Skip preamble until first boundary
         skipUntilBoundary(input, boundaryBytes) ?: return 0
 
@@ -293,12 +313,11 @@ class LocalHttpBridgeServer(
             }
 
             val disp = partHeaders["content-disposition"].orEmpty()
-            val fileName = Regex("filename=\"([^\"]*)\"").find(disp)?.groupValues?.get(1)
-                ?.takeIf { it.isNotBlank() }
+            val fileName = parseDispositionFilename(disp)
             val partMime = partHeaders["content-type"].orEmpty().ifBlank { "application/octet-stream" }
 
             if (fileName == null) {
-                val (_, isEnd) = copyPartUntilBoundary(input, boundaryBytes, endBoundaryBytes, null)
+                val (_, isEnd) = copyPartUntilBoundary(input, boundaryBytes, null)
                 if (isEnd) break
                 continue
             }
@@ -316,7 +335,7 @@ class LocalHttpBridgeServer(
             var isEnd = false
             try {
                 dest.outputStream.use { out ->
-                    val res = copyPartUntilBoundary(input, boundaryBytes, endBoundaryBytes, out)
+                    val res = copyPartUntilBoundary(input, boundaryBytes, out)
                     written = res.first
                     isEnd = res.second
                     out.flush()
@@ -353,7 +372,17 @@ class LocalHttpBridgeServer(
         return records.size
     }
 
-    private fun skipUntilBoundary(input: BufferedInputStream, boundary: ByteArray): Boolean? {
+    private fun parseDispositionFilename(disposition: String): String? {
+        val extMatch = Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(disposition)
+        if (extMatch != null) {
+            val decoded = runCatching { URLDecoder.decode(extMatch.groupValues[1].trim(), "UTF-8") }.getOrNull()
+            if (!decoded.isNullOrBlank()) return decoded
+        }
+        return Regex("filename=\"([^\"]*)\"").find(disposition)?.groupValues?.get(1)
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun skipUntilBoundary(input: InputStream, boundary: ByteArray): Boolean? {
         while (true) {
             val line = readLineCrlf(input) ?: return null
             if (line.toByteArray(Charsets.ISO_8859_1).contentEquals(boundary)) return true
@@ -361,67 +390,78 @@ class LocalHttpBridgeServer(
     }
 
     private fun copyPartUntilBoundary(
-        input: BufferedInputStream,
+        input: PushbackInputStream,
         boundary: ByteArray,
-        endBoundary: ByteArray,
         out: java.io.OutputStream?
     ): Pair<Long, Boolean> {
-        // Line-aware streaming matching `\r\n--boundary`
-        val crlfBoundary = "\r\n".toByteArray(Charsets.ISO_8859_1) + boundary
-        val ring = ByteArrayOutputStream()
+        val marker = "\r\n".toByteArray(Charsets.ISO_8859_1) + boundary
+        val buf = ByteArray(64 * 1024 + marker.size)
+        var validLen = 0
         var written = 0L
-        val buf = ByteArray(64 * 1024)
-        val window = ByteArrayOutputStream()
 
         while (true) {
-            val b = input.read()
-            if (b == -1) {
-                val tail = window.toByteArray()
-                if (out != null && tail.isNotEmpty()) {
-                    out.write(tail)
-                    written += tail.size
+            val read = input.read(buf, validLen, buf.size - validLen)
+            if (read <= 0) {
+                if (out != null && validLen > 0) {
+                    out.write(buf, 0, validLen)
+                    written += validLen
                 }
                 return written to true
             }
-            window.write(b)
-            val arr = window.toByteArray()
-            if (arr.size >= crlfBoundary.size) {
-                val tailIdx = arr.size - crlfBoundary.size
-                var match = true
-                for (i in crlfBoundary.indices) {
-                    if (arr[tailIdx + i] != crlfBoundary[i]) {
-                        match = false
+            validLen += read
+
+            val matchIdx = indexOfMarker(buf, validLen, marker)
+            if (matchIdx >= 0) {
+                if (out != null && matchIdx > 0) {
+                    out.write(buf, 0, matchIdx)
+                    written += matchIdx
+                }
+                val afterMarker = matchIdx + marker.size
+                val tailLen = validLen - afterMarker
+                if (tailLen > 0) {
+                    input.unread(buf, afterMarker, tailLen)
+                }
+                val c1 = input.read()
+                val c2 = input.read()
+                val isEnd = (c1 == '-'.code && c2 == '-'.code)
+                if (!(c1 == '\r'.code && c2 == '\n'.code)) {
+                    readLineCrlf(input)
+                }
+                return written to isEnd
+            }
+
+            val safeLen = validLen - (marker.size - 1)
+            if (safeLen > 0) {
+                if (out != null) {
+                    out.write(buf, 0, safeLen)
+                    written += safeLen
+                }
+                val keep = validLen - safeLen
+                System.arraycopy(buf, safeLen, buf, 0, keep)
+                validLen = keep
+            }
+        }
+    }
+
+    private fun indexOfMarker(haystack: ByteArray, length: Int, needle: ByteArray): Int {
+        if (length < needle.size) return -1
+        val limit = length - needle.size
+        val first = needle[0]
+        var i = 0
+        while (i <= limit) {
+            if (haystack[i] == first) {
+                var matched = true
+                for (j in 1 until needle.size) {
+                    if (haystack[i + j] != needle[j]) {
+                        matched = false
                         break
                     }
                 }
-                if (match) {
-                    if (out != null && tailIdx > 0) {
-                        out.write(arr, 0, tailIdx)
-                        written += tailIdx
-                    }
-                    // Read rest of boundary line (-- or \r\n)
-                    val c1 = input.read()
-                    val c2 = input.read()
-                    val isEnd = (c1 == '-'.code && c2 == '-'.code)
-                    if (!isEnd && !(c1 == '\r'.code && c2 == '\n'.code)) {
-                        readLineCrlf(input)
-                    } else if (isEnd) {
-                        readLineCrlf(input)
-                    }
-                    return written to isEnd
-                }
-                // Flush safe prefix bytes beyond crlfBoundary.size
-                if (arr.size > 32 * 1024) {
-                    val safeLen = arr.size - crlfBoundary.size
-                    if (out != null && safeLen > 0) {
-                        out.write(arr, 0, safeLen)
-                        written += safeLen
-                    }
-                    window.reset()
-                    window.write(arr, safeLen, crlfBoundary.size)
-                }
+                if (matched) return i
             }
+            i++
         }
+        return -1
     }
 
     private fun readLineCrlf(input: InputStream): String? {
@@ -499,5 +539,68 @@ class LocalHttpBridgeServer(
 
     private fun escapeHtml(input: String): String {
         return input.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    }
+
+    private class ChunkedInputStream(private val raw: InputStream) : InputStream() {
+        private var chunkRemaining = 0
+        private var eof = false
+
+        override fun read(): Int {
+            val single = ByteArray(1)
+            val n = read(single, 0, 1)
+            return if (n <= 0) -1 else single[0].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (eof || len == 0) return if (eof) -1 else 0
+            while (chunkRemaining == 0) {
+                val sizeLine = readLineAscii(raw) ?: run {
+                    eof = true
+                    return -1
+                }
+                val hex = sizeLine.substringBefore(';').trim()
+                if (hex.isEmpty()) continue
+                val size = hex.toIntOrNull(16) ?: run {
+                    eof = true
+                    return -1
+                }
+                if (size == 0) {
+                    while (true) {
+                        val trailer = readLineAscii(raw) ?: break
+                        if (trailer.isEmpty()) break
+                    }
+                    eof = true
+                    return -1
+                }
+                chunkRemaining = size
+            }
+            val toRead = minOf(len, chunkRemaining)
+            val n = raw.read(b, off, toRead)
+            if (n <= 0) {
+                eof = true
+                return -1
+            }
+            chunkRemaining -= n
+            if (chunkRemaining == 0) {
+                val c1 = raw.read()
+                if (c1 == '\r'.code) {
+                    raw.read()
+                }
+            }
+            return n
+        }
+
+        private fun readLineAscii(input: InputStream): String? {
+            val sb = StringBuilder()
+            while (true) {
+                val ch = input.read()
+                if (ch == -1) return if (sb.isEmpty()) null else sb.toString()
+                if (ch == '\n'.code) {
+                    if (sb.isNotEmpty() && sb[sb.length - 1] == '\r') sb.setLength(sb.length - 1)
+                    return sb.toString()
+                }
+                sb.append(ch.toChar())
+            }
+        }
     }
 }

@@ -194,6 +194,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val nfcStatus by viewModel.nfcStatus.collectAsStateWithLifecycle()
     val nfcReceivedText by viewModel.nfcReceivedText.collectAsStateWithLifecycle()
     val nfcFeedbackMessage by viewModel.nfcFeedbackMessage.collectAsStateWithLifecycle()
+    val pendingBridgeQrAutoOpen by viewModel.pendingBridgeQrAutoOpen.collectAsStateWithLifecycle()
     var lastHandledShareSignal by rememberSaveable { mutableIntStateOf(0) }
     var activeBridgeSession by remember { mutableStateOf<BridgeSessionRequest?>(null) }
     var activeNfcSending by remember { mutableStateOf<Boolean?>(null) }
@@ -222,6 +223,15 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
             activeBridgeSession = null
             navigateToTab(RadarRoute)
         }
+    }
+
+    LaunchedEffect(pendingBridgeQrAutoOpen) {
+        val pending = pendingBridgeQrAutoOpen ?: return@LaunchedEffect
+        val (target, rawQr) = pending
+        val sending = role == com.example.model.TransferRole.SENDER || queuedFiles.isNotEmpty()
+        activeBridgeSession = BridgeSessionRequest(target, sending)
+        viewModel.handleBridgeQrScanned(rawQr, sending)
+        viewModel.consumePendingBridgeQrAutoOpen()
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

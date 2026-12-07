@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
@@ -44,10 +45,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,14 +107,24 @@ fun QrScannerDialog(
         )
     }
 
+    LaunchedEffect(invalidQrWarning) {
+        if (invalidQrWarning) {
+            delay(2200L)
+            invalidQrWarning = false
+        }
+    }
+
     val cameraController = remember(context) {
         LifecycleCameraController(context).apply {
+            cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         }
     }
 
     DisposableEffect(lifecycleOwner, cameraController) {
-        cameraController.bindToLifecycle(lifecycleOwner)
+        runCatching {
+            cameraController.bindToLifecycle(lifecycleOwner)
+        }
         cameraController.setImageAnalysisAnalyzer(analysisExecutor) { imageProxy ->
             val mediaImage = imageProxy.image
             if (mediaImage == null || handledScan.get()) {
@@ -189,8 +202,9 @@ fun QrScannerDialog(
             AndroidView(
                 factory = { ctx ->
                     PreviewView(ctx).apply {
-                        controller = cameraController
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                         scaleType = PreviewView.ScaleType.FILL_CENTER
+                        controller = cameraController
                     }
                 },
                 modifier = Modifier.fillMaxSize()
