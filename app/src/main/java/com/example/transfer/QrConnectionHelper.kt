@@ -4,7 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import com.example.model.SimpleShareQrPayload
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.serialization.encodeToString
@@ -13,6 +18,12 @@ object QrConnectionHelper {
 
     private val IPV4_WITH_OPTIONAL_PORT = Regex("^(\\d{1,3}(?:\\.\\d{1,3}){3})(?::(\\d{2,5}))?$")
     private val IPV4_ONLY = Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$")
+    private val QR_DECODE_HINTS = mapOf(
+        DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.CHARACTER_SET to "UTF-8",
+        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE)
+    )
+    private val qrReaderThreadLocal = ThreadLocal.withInitial { QRCodeReader() }
 
     fun encodePayload(payload: SimpleShareQrPayload): String {
         return TransferProtocol.json.encodeToString(payload)
@@ -54,6 +65,69 @@ object QrConnectionHelper {
     private fun isValidIpv4(ip: String): Boolean {
         if (!IPV4_ONLY.matches(ip)) return false
         return ip.split('.').all { it.toIntOrNull() in 0..255 }
+    }
+
+    fun decodeQrFromYPlane(
+        yBytes: ByteArray,
+        width: Int,
+        height: Int,
+        includeInverted: Boolean = true
+    ): String? {
+        if (width <= 0 || height <= 0 || yBytes.size < width * height) return null
+        val reader = qrReaderThreadLocal.get() ?: QRCodeReader()
+
+        fun tryDecode(source: PlanarYUVLuminanceSource): String? {
+            return runCatching {
+                reader.decode(BinaryBitmap(HybridBinarizer(source)), QR_DECODE_HINTS).text?.trim()
+            }.getOrNull().also {
+                reader.reset()
+            }?.takeIf { it.isNotEmpty() }
+        }
+
+        val fullSource = PlanarYUVLuminanceSource(
+            yBytes,
+            width,
+            height,
+            0,
+            0,
+            width,
+            height,
+            false
+        )
+        tryDecode(fullSource)?.let { return it }
+
+        // Center crop covers the viewfinder reticle and speeds up small/distant QR reads
+        val cropSide = (minOf(width, height) * 0.72f).toInt().coerceAtLeast(16)
+        if (cropSide < width && cropSide < height) {
+            val cropLeft = (width - cropSide) / 2
+            val cropTop = (height - cropSide) / 2
+            val centerSource = PlanarYUVLuminanceSource(
+                yBytes,
+                width,
+                height,
+                cropLeft,
+                cropTop,
+                cropSide,
+                cropSide,
+                false
+            )
+            tryDecode(centerSource)?.let { return it }
+            if (includeInverted) {
+                runCatching {
+                    reader.decode(BinaryBitmap(HybridBinarizer(centerSource.invert())), QR_DECODE_HINTS)
+                        .text?.trim()
+                }.getOrNull().also { reader.reset() }?.takeIf { it.isNotEmpty() }?.let { return it }
+            }
+        }
+
+        if (includeInverted) {
+            runCatching {
+                reader.decode(BinaryBitmap(HybridBinarizer(fullSource.invert())), QR_DECODE_HINTS)
+                    .text?.trim()
+            }.getOrNull().also { reader.reset() }?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+
+        return null
     }
 
     fun generateQrBitmap(content: String, sizePx: Int = 560): Bitmap? {

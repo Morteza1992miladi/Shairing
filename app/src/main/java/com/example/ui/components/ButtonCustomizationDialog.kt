@@ -29,13 +29,7 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -68,6 +62,7 @@ import com.example.model.ButtonShapeOption
 import com.example.model.ButtonSizeOption
 import com.example.model.HomeSectionId
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -146,7 +141,7 @@ fun ButtonCustomizationDialog(
                         )
                     }
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
+                        imageVector = AppIcons.Tune,
                         contentDescription = null,
                         tint = ElectricCyan
                     )
@@ -347,7 +342,7 @@ fun ButtonCustomizationDialog(
                                         .height(48.dp)
                                         .testTag("customize_pick_bg_button")
                                 ) {
-                                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.appearance_bg_choose),
@@ -363,7 +358,7 @@ fun ButtonCustomizationDialog(
                                             .height(48.dp)
                                             .testTag("customize_clear_bg_button")
                                     ) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.appearance_bg_clear))
+                                        Icon(AppIcons.DeleteOutline, contentDescription = stringResource(R.string.appearance_bg_clear))
                                     }
                                 }
                             }
@@ -415,7 +410,7 @@ fun ButtonCustomizationDialog(
                                         .testTag("move_up_${sectionId.name.lowercase()}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.ArrowUpward,
+                                        imageVector = AppIcons.ArrowUpward,
                                         contentDescription = stringResource(R.string.customize_move_up)
                                     )
                                 }
@@ -427,7 +422,7 @@ fun ButtonCustomizationDialog(
                                         .testTag("move_down_${sectionId.name.lowercase()}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.ArrowDownward,
+                                        imageVector = AppIcons.ArrowDownward,
                                         contentDescription = stringResource(R.string.customize_move_down)
                                     )
                                 }
@@ -443,7 +438,7 @@ fun ButtonCustomizationDialog(
                                 .height(48.dp)
                                 .testTag("customize_reset_button")
                         ) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.customize_reset_btn))
                         }

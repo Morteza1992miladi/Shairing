@@ -25,24 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -83,6 +67,7 @@ import com.example.ui.components.LanguagePickerDialog
 import com.example.ui.components.ProfileAvatarBadge
 import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -268,7 +253,7 @@ fun SettingsScreen(
                                 .height(48.dp)
                                 .testTag("settings_pick_profile_photo")
                         ) {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (hasProfilePhoto) {
@@ -289,7 +274,7 @@ fun SettingsScreen(
                                     .testTag("settings_remove_profile_photo")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    imageVector = AppIcons.DeleteOutline,
                                     contentDescription = stringResource(R.string.profile_remove_photo)
                                 )
                             }
@@ -341,7 +326,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = ElectricCyan)
+                        Icon(AppIcons.Tune, contentDescription = null, tint = ElectricCyan)
                         Text(
                             text = stringResource(R.string.appearance_section_title),
                             style = MaterialTheme.typography.titleMedium
@@ -363,7 +348,7 @@ fun SettingsScreen(
                                 .height(48.dp)
                                 .testTag("settings_pick_background_button")
                         ) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.appearance_bg_choose),
@@ -380,7 +365,7 @@ fun SettingsScreen(
                                     .testTag("settings_clear_background_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    imageVector = AppIcons.DeleteOutline,
                                     contentDescription = stringResource(R.string.appearance_bg_clear)
                                 )
                             }
@@ -394,7 +379,7 @@ fun SettingsScreen(
                             .height(48.dp)
                             .testTag("settings_customize_buttons")
                     ) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.appearance_customize_btn),
@@ -427,7 +412,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            Icons.Rounded.Language,
+                            AppIcons.Language,
                             contentDescription = null,
                             tint = ElectricCyan
                         )
@@ -483,7 +468,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    imageVector = AppIcons.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -512,7 +497,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = EmeraldSurge)
+                        Icon(AppIcons.Folder, contentDescription = null, tint = EmeraldSurge)
                         Text(
                             text = stringResource(R.string.settings_storage_title),
                             style = MaterialTheme.typography.titleMedium
@@ -544,7 +529,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
+                                imageVector = AppIcons.FolderOpen,
                                 contentDescription = null,
                                 tint = EmeraldSurge,
                                 modifier = Modifier.size(22.dp)
@@ -565,7 +550,7 @@ fun SettingsScreen(
                                 )
                             }
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                imageVector = AppIcons.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = EmeraldSurge
                             )
@@ -598,7 +583,7 @@ fun SettingsScreen(
                                 .height(48.dp)
                                 .testTag("settings_pick_folder_button")
                         ) {
-                            Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.settings_storage_pick_folder),
@@ -625,7 +610,7 @@ fun SettingsScreen(
                                 .height(48.dp)
                                 .testTag("settings_save_storage_button")
                         ) {
-                            Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.settings_storage_save_folder),
@@ -648,7 +633,7 @@ fun SettingsScreen(
                                 .height(48.dp)
                                 .testTag("settings_reset_storage_button")
                         ) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.settings_storage_reset_default))
                         }
@@ -701,7 +686,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(AppIcons.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
                             text = stringResource(R.string.settings_device_name_label),
                             style = MaterialTheme.typography.titleMedium
@@ -730,7 +715,7 @@ fun SettingsScreen(
                             .height(48.dp)
                             .testTag("settings_save_nickname_button")
                     ) {
-                        Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.settings_device_name_save))
                     }
@@ -754,7 +739,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                        Icon(AppIcons.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                         Text(
                             text = stringResource(R.string.settings_theme_label),
                             style = MaterialTheme.typography.titleMedium
@@ -799,7 +784,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(AppIcons.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
                             text = stringResource(R.string.settings_permissions_title),
                             style = MaterialTheme.typography.titleMedium
@@ -811,7 +796,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = if (hasWifiPermission) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                            imageVector = if (hasWifiPermission) Icons.Rounded.CheckCircle else AppIcons.WarningAmber,
                             contentDescription = null,
                             tint = if (hasWifiPermission) EmeraldSurge else AmberWarm,
                             modifier = Modifier.size(20.dp)
@@ -840,7 +825,7 @@ fun SettingsScreen(
                             onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.settings_notification_title))
                         }

@@ -33,13 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -79,6 +73,7 @@ import com.example.model.SimpleShareQrPayload
 import com.example.transfer.NfcHardwareStatus
 import com.example.transfer.NfcTransferManager
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
 import com.example.ui.theme.UltravioletAccent
@@ -251,9 +246,9 @@ fun NfcTransferDialog(
                             ) {
                                 Icon(
                                     imageVector = if (!nfcStatus.isSupported || !nfcStatus.isEnabled) {
-                                        Icons.Rounded.WarningAmber
+                                        AppIcons.WarningAmber
                                     } else {
-                                        Icons.Rounded.Nfc
+                                        AppIcons.Nfc
                                     },
                                     contentDescription = null,
                                     tint = if (nfcStatus.isEnabled) ElectricCyan else AmberWarm,
@@ -281,7 +276,7 @@ fun NfcTransferDialog(
                                         .height(48.dp)
                                         .testTag("nfc_turn_on_button")
                                 ) {
-                                    Icon(Icons.Rounded.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.nfc_turn_on_btn))
                                 }
@@ -369,7 +364,7 @@ fun NfcTransferDialog(
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(AppIcons.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(stringResource(R.string.home_pick_media), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -379,7 +374,7 @@ fun NfcTransferDialog(
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(AppIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(stringResource(R.string.home_pick_any), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -389,7 +384,7 @@ fun NfcTransferDialog(
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(AppIcons.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(stringResource(R.string.home_pick_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -431,7 +426,7 @@ fun NfcTransferDialog(
                                         .fillMaxWidth()
                                         .height(48.dp)
                                 ) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text(stringResource(R.string.nfc_copy_text))
                                 }

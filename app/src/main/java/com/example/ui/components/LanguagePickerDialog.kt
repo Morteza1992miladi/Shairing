@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.AppLanguageHelper
 import com.example.data.SupportedLanguage
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
 
@@ -111,7 +111,7 @@ fun LanguagePickerDialog(
                         )
                     }
                     Icon(
-                        imageVector = Icons.Rounded.Language,
+                        imageVector = AppIcons.Language,
                         contentDescription = null,
                         tint = ElectricCyan
                     )

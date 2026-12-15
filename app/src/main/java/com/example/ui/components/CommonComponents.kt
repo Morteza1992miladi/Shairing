@@ -23,15 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.Android
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.model.FileCategory
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -199,13 +192,13 @@ private fun loadImageFallbackThumbnail(context: Context, uri: Uri): Bitmap? {
 
 fun categoryStyle(category: FileCategory): Pair<ImageVector, Color> {
     return when (category) {
-        FileCategory.IMAGE -> Icons.Rounded.Image to ElectricCyan
-        FileCategory.VIDEO -> Icons.Rounded.Movie to CoralAlert
-        FileCategory.AUDIO -> Icons.Rounded.AudioFile to UltravioletAccent
-        FileCategory.DOCUMENT -> Icons.Rounded.Description to EmeraldSurge
-        FileCategory.ARCHIVE -> Icons.Rounded.Archive to AmberWarm
-        FileCategory.APP -> Icons.Rounded.Android to EmeraldSurge
-        FileCategory.OTHER -> Icons.AutoMirrored.Rounded.InsertDriveFile to Color(0xFF60A5FA)
+        FileCategory.IMAGE -> AppIcons.Image to ElectricCyan
+        FileCategory.VIDEO -> AppIcons.Movie to CoralAlert
+        FileCategory.AUDIO -> AppIcons.AudioFile to UltravioletAccent
+        FileCategory.DOCUMENT -> AppIcons.Description to EmeraldSurge
+        FileCategory.ARCHIVE -> AppIcons.Archive to AmberWarm
+        FileCategory.APP -> AppIcons.Android to EmeraldSurge
+        FileCategory.OTHER -> AppIcons.InsertDriveFile to Color(0xFF60A5FA)
     }
 }
 
@@ -453,7 +446,7 @@ fun AnimatedSonarRadar(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Smartphone,
+                imageVector = AppIcons.Smartphone,
                 contentDescription = null,
                 tint = Color(0xFF03141E),
                 modifier = Modifier.size(30.dp)

@@ -34,23 +34,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -115,6 +101,7 @@ import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.components.ProvideOverlayLocalization
 import com.example.ui.components.QrScannerDialog
 import com.example.ui.components.SendSourceBottomSheet
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -306,7 +293,7 @@ fun RadarScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = CoralAlert)
+                        Icon(AppIcons.ErrorOutline, contentDescription = null, tint = CoralAlert)
                         Text(
                             text = statusError,
                             style = MaterialTheme.typography.bodySmall,
@@ -681,7 +668,7 @@ private fun RadarDiscoveryPanel(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Bolt,
+                            imageVector = AppIcons.Bolt,
                             contentDescription = null,
                             tint = accent,
                             modifier = Modifier.size(14.dp)
@@ -725,7 +712,7 @@ private fun RadarDiscoveryPanel(
                         .height(50.dp)
                         .testTag("scan_qr_button")
                 ) {
-                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(AppIcons.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.radar_scan_qr_btn))
                 }
@@ -752,7 +739,7 @@ private fun RadarDiscoveryPanel(
                             .height(48.dp)
                             .testTag("manual_ip_button")
                     ) {
-                        Icon(Icons.Rounded.Lan, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Lan, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.radar_connect_ip_btn), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -904,7 +891,7 @@ private fun ReceiverQrCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        Icons.Rounded.WifiTethering,
+                        AppIcons.WifiTethering,
                         contentDescription = null,
                         tint = EmeraldSurge,
                         modifier = Modifier.size(16.dp)
@@ -921,7 +908,7 @@ private fun ReceiverQrCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        Icons.Rounded.WifiTethering,
+                        AppIcons.WifiTethering,
                         contentDescription = null,
                         tint = EmeraldSurge,
                         modifier = Modifier.size(16.dp)
@@ -984,7 +971,7 @@ private fun PeerCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isP2p) Icons.Rounded.Wifi else Icons.Rounded.Smartphone,
+                    imageVector = if (isP2p) AppIcons.Wifi else AppIcons.Smartphone,
                     contentDescription = null,
                     tint = badgeColor
                 )
@@ -1115,7 +1102,7 @@ private fun ConnectedReadyCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Bolt,
+                            imageVector = AppIcons.Bolt,
                             contentDescription = null,
                             tint = ElectricCyan,
                             modifier = Modifier.size(14.dp)
@@ -1182,7 +1169,7 @@ private fun ConnectedReadyCard(
                 onClick = onDisconnect,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Rounded.LinkOff, contentDescription = null, tint = CoralAlert)
+                Icon(AppIcons.LinkOff, contentDescription = null, tint = CoralAlert)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.radar_disconnect), color = CoralAlert)
             }
@@ -1232,7 +1219,7 @@ private fun LiveTransferCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (progress.isSending) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.Download,
+                        imageVector = if (progress.isSending) Icons.AutoMirrored.Rounded.Send else AppIcons.Download,
                         contentDescription = null,
                         tint = accent
                     )
@@ -1294,7 +1281,7 @@ private fun LiveTransferCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    Icons.Rounded.Speed,
+                                    AppIcons.Speed,
                                     contentDescription = null,
                                     tint = accent,
                                     modifier = Modifier.size(16.dp)
@@ -1334,7 +1321,7 @@ private fun LiveTransferCard(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        Icons.Rounded.Timer,
+                                        AppIcons.Timer,
                                         contentDescription = null,
                                         tint = accent,
                                         modifier = Modifier.size(14.dp)
@@ -1522,7 +1509,7 @@ private fun ActiveTransferQueueCard(
                         .height(48.dp)
                         .testTag("transfer_add_media_button")
                 ) {
-                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.home_pick_media), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1533,7 +1520,7 @@ private fun ActiveTransferQueueCard(
                         .height(48.dp)
                         .testTag("transfer_add_files_button")
                 ) {
-                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.home_pick_any), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1546,7 +1533,7 @@ private fun ActiveTransferQueueCard(
                     .height(48.dp)
                     .testTag("transfer_add_apps_button")
             ) {
-                Icon(Icons.Rounded.Apps, contentDescription = null, tint = EmeraldSurge, modifier = Modifier.size(18.dp))
+                Icon(AppIcons.Apps, contentDescription = null, tint = EmeraldSurge, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.home_pick_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1727,7 +1714,7 @@ private fun TransferCompletedCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Timer,
+                        imageVector = AppIcons.Timer,
                         contentDescription = null,
                         tint = EmeraldSurge,
                         modifier = Modifier.size(16.dp)

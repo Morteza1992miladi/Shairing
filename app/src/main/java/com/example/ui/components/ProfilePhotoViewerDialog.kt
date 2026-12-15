@@ -22,10 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -54,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -213,7 +212,7 @@ fun ProfilePhotoViewerDialog(
                                 .height(48.dp)
                                 .testTag("profile_download_button")
                         ) {
-                            Icon(Icons.Rounded.Download, contentDescription = null)
+                            Icon(AppIcons.Download, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.profile_download_btn),
@@ -258,7 +257,7 @@ fun ProfilePhotoViewerDialog(
                                 .height(48.dp)
                                 .testTag("profile_viewer_change_photo")
                         ) {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = if (hasPhoto) {

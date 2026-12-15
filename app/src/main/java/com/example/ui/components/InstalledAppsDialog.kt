@@ -28,10 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,6 +71,7 @@ import com.example.data.FileStorageHelper
 import com.example.data.InstalledAppItem
 import com.example.data.InstalledAppsHelper
 import com.example.model.SelectedFileItem
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
 
@@ -236,7 +235,7 @@ fun InstalledAppsDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Android,
+                                    imageVector = AppIcons.Android,
                                     contentDescription = null,
                                     tint = EmeraldSurge,
                                     modifier = Modifier.size(38.dp)
@@ -257,7 +256,7 @@ fun InstalledAppsDialog(
                                     .height(48.dp)
                                     .testTag("apps_picker_open_files_button")
                             ) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(AppIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.apps_picker_open_files))
                             }
@@ -415,7 +414,7 @@ private fun AppGridTile(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Android,
+                            imageVector = AppIcons.Android,
                             contentDescription = app.appName,
                             tint = EmeraldSurge
                         )

@@ -21,11 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -113,7 +109,7 @@ fun SendSourceBottomSheet(
                 SendSourceOptionRow(
                     title = stringResource(R.string.home_pick_media),
                     subtitle = stringResource(R.string.send_sheet_gallery_desc),
-                    icon = Icons.Rounded.PhotoLibrary,
+                    icon = AppIcons.PhotoLibrary,
                     accent = ElectricCyan,
                     testTag = "sheet_pick_gallery_button",
                     onClick = {
@@ -126,7 +122,7 @@ fun SendSourceBottomSheet(
                     SendSourceOptionRow(
                         title = stringResource(R.string.home_pick_videos),
                         subtitle = stringResource(R.string.send_sheet_videos_desc),
-                        icon = Icons.Rounded.Movie,
+                        icon = AppIcons.Movie,
                         accent = CoralAlert,
                         testTag = "sheet_pick_videos_button",
                         onClick = {
@@ -139,7 +135,7 @@ fun SendSourceBottomSheet(
                 SendSourceOptionRow(
                     title = stringResource(R.string.home_pick_any),
                     subtitle = stringResource(R.string.send_sheet_file_manager_desc),
-                    icon = Icons.Rounded.FolderOpen,
+                    icon = AppIcons.FolderOpen,
                     accent = UltravioletAccent,
                     testTag = "sheet_pick_file_manager_button",
                     onClick = {
@@ -151,7 +147,7 @@ fun SendSourceBottomSheet(
                 SendSourceOptionRow(
                     title = stringResource(R.string.home_pick_apps),
                     subtitle = stringResource(R.string.send_sheet_apps_desc),
-                    icon = Icons.Rounded.Apps,
+                    icon = AppIcons.Apps,
                     accent = EmeraldSurge,
                     testTag = "sheet_pick_apps_button",
                     onClick = {
@@ -163,7 +159,7 @@ fun SendSourceBottomSheet(
                 SendSourceOptionRow(
                     title = stringResource(R.string.home_pick_documents),
                     subtitle = stringResource(R.string.home_send_subtitle),
-                    icon = Icons.Rounded.Description,
+                    icon = AppIcons.Description,
                     accent = AmberWarm,
                     testTag = "sheet_pick_documents_button",
                     onClick = {

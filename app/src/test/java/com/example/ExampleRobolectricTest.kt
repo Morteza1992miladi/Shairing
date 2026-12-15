@@ -326,6 +326,37 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `zxing y-plane decoder decodes generated SimpleShare QR bitmap in normal and inverted modes`() {
+        val payload = com.example.model.SimpleShareQrPayload(
+            deviceName = "Morteza Phone",
+            lanIp = "192.168.1.42",
+            lanPort = 8989
+        )
+        val encoded = com.example.transfer.QrConnectionHelper.encodePayload(payload)
+        val bitmap = com.example.transfer.QrConnectionHelper.generateQrBitmap(encoded, 320)
+        assertNotNull(bitmap)
+        val w = bitmap!!.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        val yBytes = ByteArray(w * h) { idx ->
+            val rgb = pixels[idx]
+            val r = (rgb shr 16) and 0xFF
+            val g = (rgb shr 8) and 0xFF
+            val b = rgb and 0xFF
+            ((r + g + b) / 3).toByte()
+        }
+
+        val decodedText = com.example.transfer.QrConnectionHelper.decodeQrFromYPlane(yBytes, w, h)
+        assertEquals(encoded, decodedText)
+        assertEquals(payload, com.example.transfer.QrConnectionHelper.decodePayload(decodedText!!))
+
+        val invertedY = ByteArray(w * h) { idx -> (255 - (yBytes[idx].toInt() and 0xFF)).toByte() }
+        val decodedInverted = com.example.transfer.QrConnectionHelper.decodeQrFromYPlane(invertedY, w, h)
+        assertEquals(encoded, decodedInverted)
+    }
+
+    @Test
     fun `MainActivity opens and navigating to Radar activates discovery ready state`() {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_radar").assertIsDisplayed().performClick()

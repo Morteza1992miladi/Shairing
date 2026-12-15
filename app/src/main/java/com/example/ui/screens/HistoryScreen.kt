@@ -18,11 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +46,7 @@ import com.example.model.FileCategory
 import com.example.model.TransferHistoryRecord
 import com.example.ui.components.LtrMetricText
 import com.example.ui.components.MediaFileThumbnail
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 
 @Composable
@@ -89,7 +86,7 @@ fun HistoryScreen(
                     modifier = Modifier.testTag("clear_history_button")
                 ) {
                     Icon(
-                        Icons.Rounded.DeleteOutline,
+                        AppIcons.DeleteOutline,
                         contentDescription = null,
                         tint = CoralAlert,
                         modifier = Modifier.size(18.dp)
@@ -131,7 +128,7 @@ fun HistoryScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FolderOff,
+                        imageVector = AppIcons.FolderOff,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.size(56.dp)
@@ -231,7 +228,7 @@ fun HistoryScreen(
                                 }
                             ) {
                                 Icon(
-                                    imageVector = if (isAppRecord) Icons.Rounded.Storefront else Icons.AutoMirrored.Rounded.OpenInNew,
+                                    imageVector = if (isAppRecord) AppIcons.Storefront else AppIcons.OpenInNew,
                                     contentDescription = stringResource(
                                         if (isAppRecord) R.string.history_open_store else R.string.history_open_file
                                     ),

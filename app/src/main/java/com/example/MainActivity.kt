@@ -19,13 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +67,7 @@ import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.RadarScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ShetabFileTheme
 import com.example.ui.theme.ThemePreference
 import kotlinx.serialization.Serializable
@@ -188,8 +185,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
 
     val tabs = listOf(
         NavTab(HomeRoute, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
-        NavTab(RadarRoute, R.string.nav_radar, Icons.Rounded.Radar, Icons.Outlined.Radar, "nav_radar"),
-        NavTab(HistoryRoute, R.string.nav_history, Icons.Rounded.Folder, Icons.Outlined.Folder, "nav_history"),
+        NavTab(RadarRoute, R.string.nav_radar, AppIcons.Radar, AppIcons.Radar, "nav_radar"),
+        NavTab(HistoryRoute, R.string.nav_history, AppIcons.Folder, AppIcons.FolderOutlined, "nav_history"),
         NavTab(SettingsRoute, R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings")
     )
 

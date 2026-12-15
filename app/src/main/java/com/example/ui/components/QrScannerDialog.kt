@@ -1,9 +1,7 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
@@ -34,9 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.FlashOff
-import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,16 +70,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.transfer.QrConnectionHelper
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-@OptIn(ExperimentalGetImage::class)
 @Composable
 fun QrScannerDialog(
     discoveredPeersCount: Int,
@@ -98,13 +89,6 @@ fun QrScannerDialog(
 
     val handledScan = remember { AtomicBoolean(false) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
-    val barcodeScanner = remember {
-        BarcodeScanning.getClient(
-            BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .build()
-        )
-    }
 
     LaunchedEffect(invalidQrWarning) {
         if (invalidQrWarning) {
@@ -124,46 +108,67 @@ fun QrScannerDialog(
         runCatching {
             cameraController.bindToLifecycle(lifecycleOwner)
         }
+        var yPlaneBuffer = ByteArray(0)
         cameraController.setImageAnalysisAnalyzer(analysisExecutor) { imageProxy ->
-            val mediaImage = imageProxy.image
-            if (mediaImage == null || handledScan.get()) {
-                imageProxy.close()
-                return@setImageAnalysisAnalyzer
-            }
+            try {
+                if (handledScan.get() || imageProxy.planes.isEmpty()) return@setImageAnalysisAnalyzer
+                val yPlane = imageProxy.planes[0]
+                val width = imageProxy.width
+                val height = imageProxy.height
+                val neededSize = width * height
+                if (neededSize <= 0) return@setImageAnalysisAnalyzer
 
-            val inputImage = InputImage.fromMediaImage(
-                mediaImage,
-                imageProxy.imageInfo.rotationDegrees
-            )
+                if (yPlaneBuffer.size < neededSize) {
+                    yPlaneBuffer = ByteArray(neededSize)
+                }
 
-            barcodeScanner.process(inputImage)
-                .addOnSuccessListener { barcodes ->
-                    if (handledScan.get()) return@addOnSuccessListener
-                    val firstRaw = barcodes.firstNotNullOfOrNull { it.rawValue?.trim() }
-                    if (!firstRaw.isNullOrEmpty()) {
-                        val validQr = QrConnectionHelper.decodePayload(firstRaw) != null
-                        if (validQr) {
-                            if (handledScan.compareAndSet(false, true)) {
-                                ContextCompat.getMainExecutor(context).execute {
-                                    onQrScanned(firstRaw)
-                                }
-                            }
+                val buffer = yPlane.buffer.duplicate().apply { rewind() }
+                val rowStride = yPlane.rowStride
+                val pixelStride = yPlane.pixelStride
+                if (pixelStride == 1 && rowStride == width) {
+                    buffer.get(yPlaneBuffer, 0, neededSize)
+                } else {
+                    for (row in 0 until height) {
+                        val rowStart = row * rowStride
+                        if (pixelStride == 1) {
+                            buffer.position(rowStart)
+                            buffer.get(yPlaneBuffer, row * width, width)
                         } else {
-                            ContextCompat.getMainExecutor(context).execute {
-                                invalidQrWarning = true
+                            val dstStart = row * width
+                            for (col in 0 until width) {
+                                yPlaneBuffer[dstStart + col] = buffer.get(rowStart + col * pixelStride)
                             }
                         }
                     }
                 }
-                .addOnCompleteListener {
-                    imageProxy.close()
+
+                val firstRaw = QrConnectionHelper.decodeQrFromYPlane(
+                    yBytes = yPlaneBuffer,
+                    width = width,
+                    height = height
+                )
+                if (!firstRaw.isNullOrEmpty() && !handledScan.get()) {
+                    val validQr = QrConnectionHelper.decodePayload(firstRaw) != null
+                    if (validQr) {
+                        if (handledScan.compareAndSet(false, true)) {
+                            ContextCompat.getMainExecutor(context).execute {
+                                onQrScanned(firstRaw)
+                            }
+                        }
+                    } else {
+                        ContextCompat.getMainExecutor(context).execute {
+                            invalidQrWarning = true
+                        }
+                    }
                 }
+            } finally {
+                imageProxy.close()
+            }
         }
 
         onDispose {
             runCatching { cameraController.clearImageAnalysisAnalyzer() }
             runCatching { cameraController.unbind() }
-            runCatching { barcodeScanner.close() }
             runCatching { analysisExecutor.shutdown() }
         }
     }
@@ -314,7 +319,7 @@ fun QrScannerDialog(
                         .testTag("qr_scanner_torch_button")
                 ) {
                     Icon(
-                        imageVector = if (torchEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                        imageVector = if (torchEnabled) AppIcons.FlashOn else AppIcons.FlashOff,
                         contentDescription = null,
                         tint = if (torchEnabled) ElectricCyan else Color.White
                     )
@@ -368,7 +373,7 @@ fun QrScannerDialog(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.WifiFind,
+                            imageVector = AppIcons.WifiFind,
                             contentDescription = null,
                             tint = ElectricCyan,
                             modifier = Modifier.size(20.dp)

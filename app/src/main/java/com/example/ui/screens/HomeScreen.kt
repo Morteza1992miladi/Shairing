@@ -39,15 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -100,6 +92,7 @@ import com.example.ui.components.ProfileAvatarBadge
 import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.components.SendSourceBottomSheet
 import com.example.ui.components.toComposeShape
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -222,7 +215,7 @@ fun HomeScreen(
                                 PrimaryActionTile(
                                     title = stringResource(R.string.home_send_title),
                                     subtitle = stringResource(R.string.home_send_subtitle),
-                                    icon = Icons.Rounded.Upload,
+                                    icon = AppIcons.Upload,
                                     gradientColors = sendColors,
                                     sizeOption = normalizedAppearance.size,
                                     shapeOption = normalizedAppearance.shape,
@@ -236,7 +229,7 @@ fun HomeScreen(
                                 PrimaryActionTile(
                                     title = stringResource(R.string.home_receive_title),
                                     subtitle = stringResource(R.string.home_receive_subtitle),
-                                    icon = Icons.Rounded.Download,
+                                    icon = AppIcons.Download,
                                     gradientColors = receiveColors,
                                     sizeOption = normalizedAppearance.size,
                                     shapeOption = normalizedAppearance.shape,
@@ -265,7 +258,7 @@ fun HomeScreen(
                             ) {
                                 CompactDualTile(
                                     title = stringResource(R.string.home_send_nfc),
-                                    icon = Icons.Rounded.Nfc,
+                                    icon = AppIcons.Nfc,
                                     accent = accents.first,
                                     sizeOption = normalizedAppearance.size,
                                     shapeOption = normalizedAppearance.shape,
@@ -277,7 +270,7 @@ fun HomeScreen(
                                 )
                                 CompactDualTile(
                                     title = stringResource(R.string.home_receive_nfc),
-                                    icon = Icons.Rounded.Nfc,
+                                    icon = AppIcons.Nfc,
                                     accent = accents.second,
                                     sizeOption = normalizedAppearance.size,
                                     shapeOption = normalizedAppearance.shape,
@@ -313,7 +306,7 @@ fun HomeScreen(
 
                                 QuickPickChip(
                                     label = stringResource(R.string.home_pick_apps),
-                                    icon = Icons.Rounded.Apps,
+                                    icon = AppIcons.Apps,
                                     accent = appsAccent,
                                     sizeOption = normalizedAppearance.size,
                                     shapeOption = normalizedAppearance.shape,
@@ -331,7 +324,7 @@ fun HomeScreen(
                                 ) {
                                     QuickPickChip(
                                         label = stringResource(R.string.home_pick_media),
-                                        icon = Icons.Rounded.PhotoLibrary,
+                                        icon = AppIcons.PhotoLibrary,
                                         accent = accents.first,
                                         sizeOption = normalizedAppearance.size,
                                         shapeOption = normalizedAppearance.shape,
@@ -347,7 +340,7 @@ fun HomeScreen(
                                     )
                                     QuickPickChip(
                                         label = stringResource(R.string.home_pick_videos),
-                                        icon = Icons.Rounded.Movie,
+                                        icon = AppIcons.Movie,
                                         accent = accents.second,
                                         sizeOption = normalizedAppearance.size,
                                         shapeOption = normalizedAppearance.shape,
@@ -435,7 +428,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Bolt,
+                                    imageVector = AppIcons.Bolt,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -683,7 +676,7 @@ private fun HeroTransferBanner(
                             .testTag("home_customize_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Tune,
+                            imageVector = AppIcons.Tune,
                             contentDescription = stringResource(R.string.customize_title),
                             tint = Color.White
                         )
