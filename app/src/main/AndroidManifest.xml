@@ -20,20 +20,9 @@
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"
         android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-
-    <!-- Bluetooth permissions (requested ONLY when user opens SHAREit / ShareMe Bridge mode) -->
     <uses-permission
-        android:name="android.permission.BLUETOOTH"
-        android:maxSdkVersion="30" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_ADMIN"
-        android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_SCAN"
-        android:usesPermissionFlags="neverForLocation"
-        tools:targetApi="s" />
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        android:maxSdkVersion="32" />
 
     <!-- NFC for tap-to-send / tap-to-receive files, media, and text -->
     <uses-permission android:name="android.permission.NFC" />
@@ -59,14 +48,12 @@
         android:name="android.hardware.nfc.hce"
         android:required="false" />
 
-    <!-- Targeted queries for launchable apps, SHAREit, and ShareMe without QUERY_ALL_PACKAGES -->
+    <!-- Targeted query for launchable apps without QUERY_ALL_PACKAGES -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <package android:name="com.lenovo.anyshare.gps" />
-        <package android:name="com.xiaomi.midrop" />
     </queries>
 
     <application

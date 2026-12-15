@@ -154,38 +154,8 @@
     <string name="files_count_summary">%1$d 個のファイル</string>
     <string name="queued_extra_files">%1$s + 他 %2$d 個 • %3$s</string>
 
-    <string name="home_send_shareit">SHAREitへ送信</string>
-    <string name="home_receive_shareit">SHAREitから受信</string>
-    <string name="home_send_shareme">ShareMeへ送信</string>
-    <string name="home_receive_shareme">ShareMeから受信</string>
     <string name="home_send_nfc">NFCで送信</string>
     <string name="home_receive_nfc">NFCで受信</string>
-
-    <string name="bridge_title_send_shareit">SHAREitへ送信</string>
-    <string name="bridge_title_receive_shareit">SHAREitから受信</string>
-    <string name="bridge_title_send_shareme">ShareMeへ送信</string>
-    <string name="bridge_title_receive_shareme">ShareMeから受信</string>
-    <string name="bridge_radios_header">Bluetooth・Wi-Fi・位置情報（%1$s 接続専用）</string>
-    <string name="bridge_normal_note">通常モードではBluetoothと位置情報はオフのままになります。</string>
-    <string name="bridge_radio_wifi">Wi-Fi</string>
-    <string name="bridge_radio_bluetooth">Bluetooth</string>
-    <string name="bridge_radio_location">位置情報</string>
-    <string name="bridge_status_on">ON</string>
-    <string name="bridge_status_off">OFF</string>
-    <string name="bridge_turn_on_all">Bluetooth / Wi-Fi / 位置情報を有効化</string>
-    <string name="bridge_grant_bt_loc_perm">Bluetoothと位置情報の権限を許可</string>
-    <string name="bridge_pick_files_first">先にファイルを選択してください</string>
-    <string name="bridge_qr_send_hint">相手端末でこのQRをスキャンするとファイルをダウンロードできます:</string>
-    <string name="bridge_qr_receive_hint">%1$s から受信するにはQRをスキャンするか、このリンクを開いてください:</string>
-    <string name="bridge_scan_external_qr">SHAREit / ShareMe QRをスキャン</string>
-    <string name="bridge_direct_app_send">%1$s へ直接送信</string>
-    <string name="bridge_bluetooth_send">Bluetoothで送信</string>
-    <string name="bridge_open_external_app">%1$s を開く</string>
-    <string name="bridge_app_not_installed">%1$s がありません。Web QRをご利用ください</string>
-    <string name="bridge_wifi_creds_found">Wi-Fi検出: %1$s</string>
-    <string name="bridge_wifi_password_copied">パスワード(%1$s)をコピーしました</string>
-    <string name="bridge_web_url_label">直接URL: %1$s</string>
-    <string name="bridge_received_count">%1$d 件のファイルを受信しました</string>
 
     <string name="nfc_title_send">NFCで送信</string>
     <string name="nfc_title_receive">NFCで受信</string>
@@ -247,8 +217,6 @@
     <string name="customize_color_rose">ローズ</string>
     <string name="customize_order_label">セクションの並び替え</string>
     <string name="customize_section_primary">送信と受信</string>
-    <string name="customize_section_shareit">SHAREitショートカット</string>
-    <string name="customize_section_shareme">ShareMeショートカット</string>
     <string name="customize_section_nfc">NFCショートカット</string>
     <string name="customize_section_quickpick">アプリ・ギャラリー・動画</string>
     <string name="customize_move_up">上へ</string>
@@ -256,31 +224,6 @@
     <string name="customize_reset_btn">初期設定に戻す</string>
 
     <string name="send_sheet_videos_desc">端末内の動画やムービーを素早く選択</string>
-    <string name="portal_download_btn">ダウンロード</string>
-    <string name="portal_send_header">ダイレクト共有 (%1$s)</string>
-    <string name="portal_receive_header">(%1$s) へファイルを送信</string>
-    <string name="portal_send_btn">ファイルを送信</string>
-    <string name="portal_upload_success">%1$d 件のファイルを受信して保存しました！</string>
-    <string name="portal_send_more">さらにファイルを送信</string>
-    <string name="bridge_standalone_badge">%1$s と直接同期 — %1$s アプリのインストール不要</string>
-    <string name="bridge_connect_panel_title">%1$s と直接接続して同期</string>
-    <string name="bridge_probe_hotspot_btn">接続中のホットスポットを自動検出</string>
-    <string name="bridge_manual_endpoint_hint">IPアドレスまたはURL (例: 192.168.43.1)</string>
-    <string name="bridge_nearby_devices_title">検出された近くの端末</string>
-    <string name="bridge_bt_paired_list">ペアリング済みBluetooth端末: %1$s</string>
-    <string name="bridge_direct_sync_send">接続中の %1$s へ直接送信</string>
-    <string name="bridge_link_copied">転送リンクをコピーしました</string>
-    <string name="bridge_download_all">すべてダウンロード</string>
-    <string name="bridge_open_web_portal">ブラウザで転送ページを開く</string>
-    <string name="bridge_joining_hotspot">ホットスポット %1$s に接続中…</string>
-    <string name="bridge_hotspot_connected_no_server">ホットスポットに接続しました。自動で表示されない場合はIPを入力するかWeb QRをスキャンしてください</string>
-    <string name="bridge_probing_device">相手端末を検索して同期中…</string>
-    <string name="bridge_upload_success_count">%1$d 件のファイルを相手端末へ送信しました</string>
-    <string name="bridge_remote_no_files">このアドレスにファイルサーバーが見つかりません。下のQRまたはリンクをご利用ください</string>
-    <string name="bridge_remote_files_found">ダウンロード可能なファイル %1$d 件が見つかりました</string>
-    <string name="bridge_remote_endpoint_ready">%1$s に接続済み — 送信準備完了</string>
-    <string name="bridge_download_single_done">%1$s をダウンロードして保存しました</string>
-    <string name="bridge_proprietary_mode_notice">%1$s のホットスポット（%2$s）に接続しました。専用ソケットモードのため、相手端末でWeb共有またはFTP（ポート2121）を有効にするか、Bluetoothで送信してください。</string>
 
     <string name="radar_qr_nearby_found">%1$d台の近く端末を検出 — 一覧を見る</string>
     <string name="settings_storage_subfolders_preview">アプリ • 音楽 • 写真 • 動画 • ファイル</string>

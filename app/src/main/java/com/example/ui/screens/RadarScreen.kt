@@ -567,7 +567,6 @@ fun RadarScreen(
     if (showQrScanner) {
         QrScannerDialog(
             discoveredPeersCount = discoveredPeers.size,
-            allowExternalQr = true,
             onQrScanned = { rawText ->
                 showQrScanner = false
                 onConnectQrCode(rawText)

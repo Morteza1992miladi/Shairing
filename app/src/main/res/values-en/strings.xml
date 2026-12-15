@@ -195,38 +195,8 @@
     <string name="err_invalid_handshake">Invalid handshake size</string>
     <string name="err_invalid_packet">Invalid packet size</string>
 
-    <string name="home_send_shareit">Send to SHAREit</string>
-    <string name="home_receive_shareit">Receive from SHAREit</string>
-    <string name="home_send_shareme">Send to ShareMe</string>
-    <string name="home_receive_shareme">Receive from ShareMe</string>
     <string name="home_send_nfc">Send via NFC</string>
     <string name="home_receive_nfc">Receive via NFC</string>
-
-    <string name="bridge_title_send_shareit">Send to SHAREit</string>
-    <string name="bridge_title_receive_shareit">Receive from SHAREit</string>
-    <string name="bridge_title_send_shareme">Send to ShareMe</string>
-    <string name="bridge_title_receive_shareme">Receive from ShareMe</string>
-    <string name="bridge_radios_header">Bluetooth, Wi-Fi &amp; Location status (only for connecting to %1$s)</string>
-    <string name="bridge_normal_note">Note: In normal transfer mode, Bluetooth and Location remain untouched and off.</string>
-    <string name="bridge_radio_wifi">Wi-Fi</string>
-    <string name="bridge_radio_bluetooth">Bluetooth</string>
-    <string name="bridge_radio_location">Location</string>
-    <string name="bridge_status_on">ON</string>
-    <string name="bridge_status_off">OFF</string>
-    <string name="bridge_turn_on_all">Enable Bluetooth / Wi-Fi / Location</string>
-    <string name="bridge_grant_bt_loc_perm">Grant Bluetooth &amp; Location permissions</string>
-    <string name="bridge_pick_files_first">Pick files, photos, videos, or apps first</string>
-    <string name="bridge_qr_send_hint">Scan this QR code from the other phone (SHAREit / ShareMe / Browser) to download all selected files:</string>
-    <string name="bridge_qr_receive_hint">To receive from %1$s, scan its Hotspot/Web QR code or open this upload link on the sender device:</string>
-    <string name="bridge_scan_external_qr">Scan SHAREit / ShareMe QR</string>
-    <string name="bridge_direct_app_send">Send directly to %1$s app</string>
-    <string name="bridge_bluetooth_send">Send via Bluetooth</string>
-    <string name="bridge_open_external_app">Open %1$s app</string>
-    <string name="bridge_app_not_installed">%1$s is not installed on this phone; use the Web QR or link</string>
-    <string name="bridge_wifi_creds_found">Wi-Fi network found: %1$s</string>
-    <string name="bridge_wifi_password_copied">Wi-Fi password (%1$s) copied; connect in Wi-Fi settings</string>
-    <string name="bridge_web_url_label">Direct transfer URL: %1$s</string>
-    <string name="bridge_received_count">%1$d files received and sorted into folders</string>
 
     <string name="nfc_hce_service_desc">Exchange files, photos, videos &amp; text via NFC in SimpleShare</string>
     <string name="nfc_title_send">Send via NFC</string>
@@ -289,8 +259,6 @@
     <string name="customize_color_rose">Rose</string>
     <string name="customize_order_label">Move sections</string>
     <string name="customize_section_primary">Send &amp; Receive Files</string>
-    <string name="customize_section_shareit">SHAREit Shortcuts</string>
-    <string name="customize_section_shareme">ShareMe Shortcuts</string>
     <string name="customize_section_nfc">NFC Shortcuts</string>
     <string name="customize_section_quickpick">Apps, Gallery &amp; Videos</string>
     <string name="customize_move_up">Move up</string>
@@ -298,29 +266,4 @@
     <string name="customize_reset_btn">Reset to default</string>
 
     <string name="send_sheet_videos_desc">Browse movies and video clips from your gallery</string>
-    <string name="portal_download_btn">Download</string>
-    <string name="portal_send_header">Direct Share (%1$s)</string>
-    <string name="portal_receive_header">Send files to (%1$s)</string>
-    <string name="portal_send_btn">Send Files</string>
-    <string name="portal_upload_success">%1$d files received and saved!</string>
-    <string name="portal_send_more">Send more files</string>
-    <string name="bridge_standalone_badge">Direct %1$s sync — works without installing %1$s on this phone</string>
-    <string name="bridge_connect_panel_title">Connect &amp; sync directly with %1$s</string>
-    <string name="bridge_probe_hotspot_btn">Auto-detect connected Hotspot</string>
-    <string name="bridge_manual_endpoint_hint">IP address or URL (e.g. 192.168.43.1)</string>
-    <string name="bridge_nearby_devices_title">Nearby discovered devices</string>
-    <string name="bridge_bt_paired_list">Paired Bluetooth devices: %1$s</string>
-    <string name="bridge_direct_sync_send">Send directly to connected %1$s</string>
-    <string name="bridge_link_copied">Transfer link copied</string>
-    <string name="bridge_download_all">Download all</string>
-    <string name="bridge_open_web_portal">Open transfer page in browser</string>
-    <string name="bridge_joining_hotspot">Connecting to hotspot %1$s…</string>
-    <string name="bridge_hotspot_connected_no_server">Connected to hotspot; enter the peer IP or scan its Web QR if files do not appear automatically</string>
-    <string name="bridge_probing_device">Searching and syncing with peer endpoint…</string>
-    <string name="bridge_upload_success_count">%1$d files uploaded to the peer device</string>
-    <string name="bridge_remote_no_files">No file server found at that address; use QR or link below</string>
-    <string name="bridge_remote_files_found">%1$d files ready to download</string>
-    <string name="bridge_remote_endpoint_ready">Connected to %1$s — ready to send files</string>
-    <string name="bridge_download_single_done">Downloaded &amp; saved %1$s</string>
-    <string name="bridge_proprietary_mode_notice">Connected to %1$s hotspot (%2$s). This session uses ShareMe/SHAREit proprietary socket mode; enable Web Share or FTP (port 2121) on the peer device, or send via Bluetooth / external app.</string>
 </resources>

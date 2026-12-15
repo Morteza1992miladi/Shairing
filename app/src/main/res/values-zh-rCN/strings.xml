@@ -154,38 +154,8 @@
     <string name="files_count_summary">%1$d 个文件</string>
     <string name="queued_extra_files">%1$s + 另外 %2$d 个 • %3$s</string>
 
-    <string name="home_send_shareit">发送到 SHAREit</string>
-    <string name="home_receive_shareit">从 SHAREit 接收</string>
-    <string name="home_send_shareme">发送到 ShareMe</string>
-    <string name="home_receive_shareme">从 ShareMe 接收</string>
     <string name="home_send_nfc">通过 NFC 发送</string>
     <string name="home_receive_nfc">通过 NFC 接收</string>
-
-    <string name="bridge_title_send_shareit">发送到 SHAREit</string>
-    <string name="bridge_title_receive_shareit">从 SHAREit 接收</string>
-    <string name="bridge_title_send_shareme">发送到 ShareMe</string>
-    <string name="bridge_title_receive_shareme">从 ShareMe 接收</string>
-    <string name="bridge_radios_header">蓝牙、Wi-Fi 与位置状态（仅用于连接 %1$s）</string>
-    <string name="bridge_normal_note">提示：常规模式下蓝牙和位置将保持关闭。</string>
-    <string name="bridge_radio_wifi">Wi-Fi</string>
-    <string name="bridge_radio_bluetooth">蓝牙</string>
-    <string name="bridge_radio_location">位置信息</string>
-    <string name="bridge_status_on">已开启</string>
-    <string name="bridge_status_off">已关闭</string>
-    <string name="bridge_turn_on_all">开启蓝牙 / Wi-Fi / 位置</string>
-    <string name="bridge_grant_bt_loc_perm">授予蓝牙和位置权限</string>
-    <string name="bridge_pick_files_first">请先选择文件</string>
-    <string name="bridge_qr_send_hint">使用对方设备扫描此二维码以下载所选文件：</string>
-    <string name="bridge_qr_receive_hint">扫描 %1$s 的热点二维码，或在发送端打开此上传链接：</string>
-    <string name="bridge_scan_external_qr">扫描 SHAREit / ShareMe 二维码</string>
-    <string name="bridge_direct_app_send">直接发送到 %1$s</string>
-    <string name="bridge_bluetooth_send">通过蓝牙发送</string>
-    <string name="bridge_open_external_app">打开 %1$s</string>
-    <string name="bridge_app_not_installed">未安装 %1$s；请使用网页二维码或链接</string>
-    <string name="bridge_wifi_creds_found">发现 Wi-Fi：%1$s</string>
-    <string name="bridge_wifi_password_copied">已复制 Wi-Fi 密码（%1$s）</string>
-    <string name="bridge_web_url_label">直传链接：%1$s</string>
-    <string name="bridge_received_count">已接收 %1$d 个文件并分类保存</string>
 
     <string name="nfc_title_send">通过 NFC 发送</string>
     <string name="nfc_title_receive">通过 NFC 接收</string>
@@ -247,8 +217,6 @@
     <string name="customize_color_rose">玫红</string>
     <string name="customize_order_label">调整区块顺序</string>
     <string name="customize_section_primary">发送与接收</string>
-    <string name="customize_section_shareit">SHAREit 快捷方式</string>
-    <string name="customize_section_shareme">ShareMe 快捷方式</string>
     <string name="customize_section_nfc">NFC 快捷方式</string>
     <string name="customize_section_quickpick">应用、相册与视频</string>
     <string name="customize_move_up">上移</string>
@@ -256,31 +224,6 @@
     <string name="customize_reset_btn">恢复默认设置</string>
 
     <string name="send_sheet_videos_desc">快速选择手机中的电影和视频片段</string>
-    <string name="portal_download_btn">下载</string>
-    <string name="portal_send_header">极速直传 (%1$s)</string>
-    <string name="portal_receive_header">发送文件到 (%1$s)</string>
-    <string name="portal_send_btn">发送文件</string>
-    <string name="portal_upload_success">已成功接收并保存 %1$d 个文件！</string>
-    <string name="portal_send_more">继续发送更多文件</string>
-    <string name="bridge_standalone_badge">直接与 %1$s 同步 — 无需在此手机上安装 %1$s</string>
-    <string name="bridge_connect_panel_title">直接连接并与 %1$s 同步</string>
-    <string name="bridge_probe_hotspot_btn">自动检测已连接的热点</string>
-    <string name="bridge_manual_endpoint_hint">IP 地址或链接（例如 192.168.43.1）</string>
-    <string name="bridge_nearby_devices_title">发现的附近设备</string>
-    <string name="bridge_bt_paired_list">已配对蓝牙设备：%1$s</string>
-    <string name="bridge_direct_sync_send">直接发送到已连接的 %1$s</string>
-    <string name="bridge_link_copied">传输链接已复制</string>
-    <string name="bridge_download_all">全部下载</string>
-    <string name="bridge_open_web_portal">在浏览器中打开传输页面</string>
-    <string name="bridge_joining_hotspot">正在连接到热点 %1$s…</string>
-    <string name="bridge_hotspot_connected_no_server">已连接热点；若未自动显示文件，请输入对方 IP 或扫描网页二维码</string>
-    <string name="bridge_probing_device">正在搜索并与对方设备同步…</string>
-    <string name="bridge_upload_success_count">已成功上传 %1$d 个文件到对方设备</string>
-    <string name="bridge_remote_no_files">此地址未检测到文件服务；请使用下方二维码或链接</string>
-    <string name="bridge_remote_files_found">发现 %1$d 个可下载文件</string>
-    <string name="bridge_remote_endpoint_ready">已连接 %1$s — 准备发送文件</string>
-    <string name="bridge_download_single_done">已下载并保存 %1$s</string>
-    <string name="bridge_proprietary_mode_notice">已连接 %1$s 的热点（%2$s）。当前为专有加密通道；请在对方设备开启网页分享或 FTP（端口 2121），或通过蓝牙 / 本机应用发送。</string>
 
     <string name="radar_qr_nearby_found">发现 %1$d 台附近设备 — 查看列表</string>
     <string name="settings_storage_subfolders_preview">应用 • 音乐 • 照片 • 视频 • 文件</string>

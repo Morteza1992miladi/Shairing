@@ -154,38 +154,8 @@
     <string name="files_count_summary">%1$d ملفات</string>
     <string name="queued_extra_files">%1$s + %2$d ملفات أخرى • %3$s</string>
 
-    <string name="home_send_shareit">إرسال إلى شير إت</string>
-    <string name="home_receive_shareit">استلام من شير إت</string>
-    <string name="home_send_shareme">إرسال إلى شير مي</string>
-    <string name="home_receive_shareme">استلام من شير مي</string>
     <string name="home_send_nfc">إرسال عبر NFC</string>
     <string name="home_receive_nfc">استلام عبر NFC</string>
-
-    <string name="bridge_title_send_shareit">إرسال إلى SHAREit</string>
-    <string name="bridge_title_receive_shareit">استلام من SHAREit</string>
-    <string name="bridge_title_send_shareme">إرسال إلى ShareMe</string>
-    <string name="bridge_title_receive_shareme">استلام من ShareMe</string>
-    <string name="bridge_radios_header">حالة البلوتوث وواي فاي والموقع (فقط للاتصال بـ %1$s)</string>
-    <string name="bridge_normal_note">ملاحظة: في الوضع العادي يظل البلوتوث والموقع معطلين تماماً.</string>
-    <string name="bridge_radio_wifi">واي فاي</string>
-    <string name="bridge_radio_bluetooth">بلوتوث</string>
-    <string name="bridge_radio_location">الموقع</string>
-    <string name="bridge_status_on">مفعّل</string>
-    <string name="bridge_status_off">متوقف</string>
-    <string name="bridge_turn_on_all">تفعيل البلوتوث والواي فاي والموقع</string>
-    <string name="bridge_grant_bt_loc_perm">منح أذونات البلوتوث والموقع</string>
-    <string name="bridge_pick_files_first">اختر ملفات أو صوراً أو تطبيقات أولاً</string>
-    <string name="bridge_qr_send_hint">امسح رمز QR هذا من الهاتف الآخر لتنزيل جميع الملفات المحددة:</string>
-    <string name="bridge_qr_receive_hint">للاستلام من %1$s، امسح رمز QR الخاص به أو افتح هذا الرابط على جهاز المرسل:</string>
-    <string name="bridge_scan_external_qr">مسح رمز QR لـ SHAREit / ShareMe</string>
-    <string name="bridge_direct_app_send">إرسال مباشر إلى تطبيق %1$s</string>
-    <string name="bridge_bluetooth_send">إرسال عبر البلوتوث</string>
-    <string name="bridge_open_external_app">فتح تطبيق %1$s</string>
-    <string name="bridge_app_not_installed">تطبيق %1$s غير مثبت؛ استخدم رمز QR أو الرابط</string>
-    <string name="bridge_wifi_creds_found">تم العثور على شبكة واي فاي: %1$s</string>
-    <string name="bridge_wifi_password_copied">تم نسخ كلمة المرور (%1$s)؛ اتصل من الإعدادات</string>
-    <string name="bridge_web_url_label">رابط النقل المباشر: %1$s</string>
-    <string name="bridge_received_count">تم استلام %1$d ملفات وحفظها في المجلدات</string>
 
     <string name="nfc_title_send">إرسال عبر NFC</string>
     <string name="nfc_title_receive">استلام عبر NFC</string>
@@ -247,8 +217,6 @@
     <string name="customize_color_rose">وردي</string>
     <string name="customize_order_label">ترتيب الأقسام</string>
     <string name="customize_section_primary">إرسال واستلام الملفات</string>
-    <string name="customize_section_shareit">اختصارات SHAREit</string>
-    <string name="customize_section_shareme">اختصارات ShareMe</string>
     <string name="customize_section_nfc">اختصارات NFC</string>
     <string name="customize_section_quickpick">التطبيقات والمعرض والفيديو</string>
     <string name="customize_move_up">لأعلى</string>
@@ -256,31 +224,6 @@
     <string name="customize_reset_btn">استعادة الافتراضي</string>
 
     <string name="send_sheet_videos_desc">استعراض مقاطع الفيديو والأفلام من المعرض</string>
-    <string name="portal_download_btn">تنزيل</string>
-    <string name="portal_send_header">مشاركة مباشرة (%1$s)</string>
-    <string name="portal_receive_header">إرسال الملفات إلى (%1$s)</string>
-    <string name="portal_send_btn">إرسال الملفات</string>
-    <string name="portal_upload_success">تم استلام وحفظ %1$d ملفات بنجاح!</string>
-    <string name="portal_send_more">إرسال المزيد من الملفات</string>
-    <string name="bridge_standalone_badge">مزامنة مباشرة مع %1$s — يعمل بدون الحاجة لتثبيت تطبيق %1$s</string>
-    <string name="bridge_connect_panel_title">الاتصال والمزامنة المباشرة مع %1$s</string>
-    <string name="bridge_probe_hotspot_btn">اكتشاف نقطة الاتصال تلقائياً</string>
-    <string name="bridge_manual_endpoint_hint">عنوان IP أو الرابط (مثل 192.168.43.1)</string>
-    <string name="bridge_nearby_devices_title">الأجهزة القريبة المكتشفة</string>
-    <string name="bridge_bt_paired_list">أجهزة البلوتوث المقترنة: %1$s</string>
-    <string name="bridge_direct_sync_send">إرسال مباشر إلى جهاز %1$s المتصل</string>
-    <string name="bridge_link_copied">تم نسخ رابط النقل</string>
-    <string name="bridge_download_all">تنزيل الكل</string>
-    <string name="bridge_open_web_portal">فتح صفحة النقل في المتصفح</string>
-    <string name="bridge_joining_hotspot">جارٍ الاتصال بشبكة %1$s…</string>
-    <string name="bridge_hotspot_connected_no_server">تم الاتصال بنقطة الاتصال؛ أدخل عنوان IP للجهاز المقابل إذا لم تظهر الملفات تلقائياً</string>
-    <string name="bridge_probing_device">جارٍ البحث والمزامنة مع الجهاز المقابل…</string>
-    <string name="bridge_upload_success_count">تم إرسال %1$d ملفات إلى الجهاز المقابل</string>
-    <string name="bridge_remote_no_files">لم يتم العثور على ملفات في هذا العنوان؛ استخدم رمز QR أو الرابط أدناه</string>
-    <string name="bridge_remote_files_found">تم العثور على %1$d ملفات جاهزة للتنزيل</string>
-    <string name="bridge_remote_endpoint_ready">متصل بـ %1$s — جاهز لإرسال الملفات</string>
-    <string name="bridge_download_single_done">تم تنزيل وحفظ %1$s</string>
-    <string name="bridge_proprietary_mode_notice">تم الاتصال بنقطة اتصال %2$s للجهاز %1$s. يستخدم هذا الوضع مقبساً مشفراً خاصاً؛ فعّل المشاركة عبر الويب أو FTP (منفذ 2121) في الجهاز المقابل أو أرسل عبر البلوتوث.</string>
 
     <string name="radar_qr_nearby_found">تم العثور على %1$d أجهزة قريبة — عرض القائمة</string>
     <string name="settings_storage_subfolders_preview">التطبيقات • الموسيقى • الصور • الفيديو • الملفات</string>

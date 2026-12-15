@@ -459,8 +459,6 @@ fun ButtonCustomizationDialog(
 private fun sectionTitle(sectionId: HomeSectionId): String {
     return when (sectionId) {
         HomeSectionId.PRIMARY_TRANSFER -> stringResource(R.string.customize_section_primary)
-        HomeSectionId.BRIDGE_SHAREIT -> stringResource(R.string.customize_section_shareit)
-        HomeSectionId.BRIDGE_SHAREME -> stringResource(R.string.customize_section_shareme)
         HomeSectionId.NFC_TRANSFER -> stringResource(R.string.customize_section_nfc)
         HomeSectionId.QUICK_PICK -> stringResource(R.string.customize_section_quickpick)
     }

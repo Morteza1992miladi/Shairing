@@ -46,7 +46,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Button
@@ -90,7 +89,6 @@ import com.example.model.ButtonAppearanceConfig
 import com.example.model.ButtonColorPreset
 import com.example.model.ButtonShapeOption
 import com.example.model.ButtonSizeOption
-import com.example.model.ExternalBridgeTarget
 import com.example.model.HomeSectionId
 import com.example.model.SelectedFileItem
 import com.example.model.TransferHistoryRecord
@@ -102,7 +100,6 @@ import com.example.ui.components.ProfileAvatarBadge
 import com.example.ui.components.ProfilePhotoViewerDialog
 import com.example.ui.components.SendSourceBottomSheet
 import com.example.ui.components.toComposeShape
-import com.example.ui.theme.AmberWarm
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSurge
@@ -131,7 +128,6 @@ fun HomeScreen(
     onClearQueue: () -> Unit,
     onGoToSendRadar: () -> Unit,
     onGoToReceiveRadar: () -> Unit,
-    onOpenBridge: (ExternalBridgeTarget, Boolean) -> Unit,
     onOpenNfc: (Boolean) -> Unit,
     onGoToHistory: () -> Unit,
     modifier: Modifier = Modifier
@@ -254,91 +250,9 @@ fun HomeScreen(
                         }
                     }
 
-                    HomeSectionId.BRIDGE_SHAREIT -> {
-                        item(key = sectionId.name) {
-                            val accents = resolveBridgeAccentPair(
-                                preset = normalizedAppearance.colorPreset,
-                                defaultFirst = Color(0xFF2196F3),
-                                defaultSecond = Color(0xFF00BFA5)
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Max),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                CompactDualBridgeTile(
-                                    title = stringResource(R.string.home_send_shareit),
-                                    icon = Icons.Rounded.Upload,
-                                    accent = accents.first,
-                                    sizeOption = normalizedAppearance.size,
-                                    shapeOption = normalizedAppearance.shape,
-                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREIT, true) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("home_send_shareit_button")
-                                )
-                                CompactDualBridgeTile(
-                                    title = stringResource(R.string.home_receive_shareit),
-                                    icon = Icons.Rounded.Download,
-                                    accent = accents.second,
-                                    sizeOption = normalizedAppearance.size,
-                                    shapeOption = normalizedAppearance.shape,
-                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREIT, false) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("home_receive_shareit_button")
-                                )
-                            }
-                        }
-                    }
-
-                    HomeSectionId.BRIDGE_SHAREME -> {
-                        item(key = sectionId.name) {
-                            val accents = resolveBridgeAccentPair(
-                                preset = normalizedAppearance.colorPreset,
-                                defaultFirst = AmberWarm,
-                                defaultSecond = EmeraldSurge
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Max),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                CompactDualBridgeTile(
-                                    title = stringResource(R.string.home_send_shareme),
-                                    icon = Icons.Rounded.SwapHoriz,
-                                    accent = accents.first,
-                                    sizeOption = normalizedAppearance.size,
-                                    shapeOption = normalizedAppearance.shape,
-                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREME, true) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("home_send_shareme_button")
-                                )
-                                CompactDualBridgeTile(
-                                    title = stringResource(R.string.home_receive_shareme),
-                                    icon = Icons.Rounded.Download,
-                                    accent = accents.second,
-                                    sizeOption = normalizedAppearance.size,
-                                    shapeOption = normalizedAppearance.shape,
-                                    onClick = { onOpenBridge(ExternalBridgeTarget.SHAREME, false) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("home_receive_shareme_button")
-                                )
-                            }
-                        }
-                    }
-
                     HomeSectionId.NFC_TRANSFER -> {
                         item(key = sectionId.name) {
-                            val accents = resolveBridgeAccentPair(
+                            val accents = resolveAccentPair(
                                 preset = normalizedAppearance.colorPreset,
                                 defaultFirst = UltravioletAccent,
                                 defaultSecond = ElectricCyan
@@ -349,7 +263,7 @@ fun HomeScreen(
                                     .height(IntrinsicSize.Max),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                CompactDualBridgeTile(
+                                CompactDualTile(
                                     title = stringResource(R.string.home_send_nfc),
                                     icon = Icons.Rounded.Nfc,
                                     accent = accents.first,
@@ -361,7 +275,7 @@ fun HomeScreen(
                                         .fillMaxHeight()
                                         .testTag("home_send_nfc_button")
                                 )
-                                CompactDualBridgeTile(
+                                CompactDualTile(
                                     title = stringResource(R.string.home_receive_nfc),
                                     icon = Icons.Rounded.Nfc,
                                     accent = accents.second,
@@ -380,7 +294,7 @@ fun HomeScreen(
                     HomeSectionId.QUICK_PICK -> {
                         // Apps, Gallery & Videos only (Documents & File Manager removed from Home Quick-Pick)
                         item(key = sectionId.name) {
-                            val accents = resolveBridgeAccentPair(
+                            val accents = resolveAccentPair(
                                 preset = normalizedAppearance.colorPreset,
                                 defaultFirst = ElectricCyan,
                                 defaultSecond = CoralAlert
@@ -667,7 +581,7 @@ private fun resolvePrimaryGradient(
     }
 }
 
-private fun resolveBridgeAccentPair(
+private fun resolveAccentPair(
     preset: ButtonColorPreset,
     defaultFirst: Color,
     defaultSecond: Color
@@ -935,7 +849,7 @@ private fun PrimaryActionTile(
 }
 
 @Composable
-private fun CompactDualBridgeTile(
+private fun CompactDualTile(
     title: String,
     icon: ImageVector,
     accent: Color,

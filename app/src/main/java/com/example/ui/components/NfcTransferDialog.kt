@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
@@ -74,7 +76,6 @@ import com.example.R
 import com.example.model.NfcExchangePayload
 import com.example.model.SelectedFileItem
 import com.example.model.SimpleShareQrPayload
-import com.example.transfer.BridgeInteroperabilityManager
 import com.example.transfer.NfcHardwareStatus
 import com.example.transfer.NfcTransferManager
 import com.example.ui.theme.AmberWarm
@@ -418,7 +419,8 @@ fun NfcTransferDialog(
                                 )
                                 OutlinedButton(
                                     onClick = {
-                                        BridgeInteroperabilityManager.copyToClipboard(context, "NFC", receivedText)
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        clipboard?.setPrimaryClip(ClipData.newPlainText("NFC", receivedText))
                                         Toast.makeText(
                                             context,
                                             context.getString(R.string.nfc_text_copied),

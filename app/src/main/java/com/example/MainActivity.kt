@@ -64,9 +64,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.AppLanguageHelper
-import com.example.model.BridgeSessionRequest
 import com.example.ui.MainViewModel
-import com.example.ui.components.BridgeTransferDialog
 import com.example.ui.components.NfcTransferDialog
 import com.example.ui.components.syncActivityWindowLocalization
 import com.example.ui.screens.HistoryScreen
@@ -182,21 +180,10 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
     val is5GhzSupported by viewModel.is5GhzSupported.collectAsStateWithLifecycle()
     val activeLanesCount by viewModel.activeLanesCount.collectAsStateWithLifecycle()
     val shareRadarSignal by viewModel.shareRadarSignal.collectAsStateWithLifecycle()
-    val bridgeRadioState by viewModel.bridgeRadioState.collectAsStateWithLifecycle()
-    val bridgeHttpPort by viewModel.bridgeHttpPort.collectAsStateWithLifecycle()
-    val bridgeReceivedCount by viewModel.bridgeReceivedCount.collectAsStateWithLifecycle()
-    val bridgeDownloadedCount by viewModel.bridgeDownloadedCount.collectAsStateWithLifecycle()
-    val bridgeRemoteUrl by viewModel.bridgeRemoteUrl.collectAsStateWithLifecycle()
-    val bridgeRemoteFiles by viewModel.bridgeRemoteFiles.collectAsStateWithLifecycle()
-    val bridgeSyncStatus by viewModel.bridgeSyncStatus.collectAsStateWithLifecycle()
-    val bridgeIsSyncing by viewModel.bridgeIsSyncing.collectAsStateWithLifecycle()
-    val bridgeBluetoothPeers by viewModel.bridgeBluetoothPeers.collectAsStateWithLifecycle()
     val nfcStatus by viewModel.nfcStatus.collectAsStateWithLifecycle()
     val nfcReceivedText by viewModel.nfcReceivedText.collectAsStateWithLifecycle()
     val nfcFeedbackMessage by viewModel.nfcFeedbackMessage.collectAsStateWithLifecycle()
-    val pendingBridgeQrAutoOpen by viewModel.pendingBridgeQrAutoOpen.collectAsStateWithLifecycle()
     var lastHandledShareSignal by rememberSaveable { mutableIntStateOf(0) }
-    var activeBridgeSession by remember { mutableStateOf<BridgeSessionRequest?>(null) }
     var activeNfcSending by remember { mutableStateOf<Boolean?>(null) }
 
     val tabs = listOf(
@@ -220,17 +207,8 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
         if (shareRadarSignal > lastHandledShareSignal) {
             lastHandledShareSignal = shareRadarSignal
             activeNfcSending = null
-            activeBridgeSession = null
             navigateToTab(RadarRoute)
         }
-    }
-
-    LaunchedEffect(pendingBridgeQrAutoOpen) {
-        val pending = pendingBridgeQrAutoOpen ?: return@LaunchedEffect
-        val (target, rawQr) = pending
-        val sending = role == com.example.model.TransferRole.SENDER || queuedFiles.isNotEmpty()
-        activeBridgeSession = BridgeSessionRequest(target, sending, initialQrText = rawQr)
-        viewModel.consumePendingBridgeQrAutoOpen()
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -335,9 +313,6 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                             onGoToReceiveRadar = {
                                 viewModel.prepareReceiveMode()
                                 navigateToTab(RadarRoute)
-                            },
-                            onOpenBridge = { target, isSending ->
-                                activeBridgeSession = BridgeSessionRequest(target, isSending)
                             },
                             onOpenNfc = { isSending ->
                                 viewModel.clearNfcFeedback()
@@ -453,42 +428,6 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
                 }
             }
         }
-    }
-
-    activeBridgeSession?.let { req ->
-        BridgeTransferDialog(
-            target = req.target,
-            isSending = req.isSending,
-            radioState = bridgeRadioState,
-            localIpAddress = localIpAddress,
-            httpPort = bridgeHttpPort,
-            receivedCount = bridgeReceivedCount + bridgeDownloadedCount,
-            queuedFiles = queuedFiles,
-            discoveredPeers = discoveredPeers,
-            bluetoothPeers = bridgeBluetoothPeers,
-            remoteUrl = bridgeRemoteUrl,
-            remoteFiles = bridgeRemoteFiles,
-            syncStatus = bridgeSyncStatus,
-            isSyncing = bridgeIsSyncing,
-            backgroundPhotoPath = backgroundPhotoPath,
-            initialQrText = req.initialQrText,
-            onStartSession = viewModel::startBridgeSession,
-            onStopSession = viewModel::stopBridgeSession,
-            onRefreshRadios = viewModel::refreshBridgeRadioState,
-            onRefreshPeers = { viewModel.refreshBridgePeers(req.isSending) },
-            onConnectPeer = viewModel::connectBridgePeer,
-            onConnectManualEndpoint = { endpoint ->
-                viewModel.connectBridgeManualEndpoint(endpoint, req.isSending)
-            },
-            onProbeHotspot = { viewModel.probeHotspotGateway(req.isSending) },
-            onSendViaRemoteHttp = { viewModel.sendQueuedViaBridgeHttp() },
-            onDownloadRemoteFile = viewModel::downloadBridgeRemoteFile,
-            onDownloadAllRemoteFiles = viewModel::downloadAllBridgeRemoteFiles,
-            onAddUris = { uris -> viewModel.addPickedUris(uris) },
-            onAddSelectedFiles = { files -> viewModel.addSelectedFiles(files) },
-            onScanExternalQr = { raw -> viewModel.handleBridgeQrScanned(raw, req.isSending) },
-            onDismiss = { activeBridgeSession = null }
-        )
     }
 
     activeNfcSending?.let { isSending ->

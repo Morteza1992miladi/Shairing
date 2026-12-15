@@ -159,8 +159,6 @@ enum class ButtonColorPreset {
 @Serializable
 enum class HomeSectionId {
     PRIMARY_TRANSFER,
-    BRIDGE_SHAREIT,
-    BRIDGE_SHAREME,
     NFC_TRANSFER,
     QUICK_PICK
 }
@@ -193,8 +191,6 @@ data class ButtonAppearanceConfig(
     companion object {
         fun defaultSectionOrder(): List<HomeSectionId> = listOf(
             HomeSectionId.PRIMARY_TRANSFER,
-            HomeSectionId.BRIDGE_SHAREIT,
-            HomeSectionId.BRIDGE_SHAREME,
             HomeSectionId.NFC_TRANSFER,
             HomeSectionId.QUICK_PICK
         )
@@ -249,20 +245,6 @@ data class SimpleShareQrPayload(
     val p2pMac: String? = null
 )
 
-enum class ExternalBridgeTarget(
-    val packageName: String,
-    val displayName: String
-) {
-    SHAREIT("com.lenovo.anyshare.gps", "SHAREit"),
-    SHAREME("com.xiaomi.midrop", "ShareMe")
-}
-
-data class BridgeSessionRequest(
-    val target: ExternalBridgeTarget,
-    val isSending: Boolean,
-    val initialQrText: String? = null
-)
-
 @Serializable
 data class NfcExchangePayload(
     val app: String = "SimpleShare",
@@ -270,23 +252,3 @@ data class NfcExchangePayload(
     val text: String = "",
     val pair: SimpleShareQrPayload? = null
 )
-
-sealed interface ExternalQrParseResult {
-    data class SimpleSharePair(val payload: SimpleShareQrPayload) : ExternalQrParseResult
-    data class WifiCredentials(
-        val ssid: String,
-        val password: String = "",
-        val security: String = "WPA",
-        val url: String? = null,
-        val hostIp: String? = null,
-        val port: Int? = null,
-        val peerName: String? = null,
-        val detectedTarget: ExternalBridgeTarget? = null
-    ) : ExternalQrParseResult
-    data class WebUrl(
-        val url: String,
-        val peerName: String? = null,
-        val detectedTarget: ExternalBridgeTarget? = null
-    ) : ExternalQrParseResult
-    data object Unsupported : ExternalQrParseResult
-}
