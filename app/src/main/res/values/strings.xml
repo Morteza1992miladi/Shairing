@@ -80,7 +80,7 @@
     <string name="radar_qr_waiting_ready">در حال آماده‌سازی کد QR اتصال…</string>
     <string name="radar_qr_scanner_title">اسکن کد QR برای اتصال</string>
     <string name="radar_qr_scanner_hint">از گیرنده بخواهید بخش «دریافت» را باز کند و کد QR روی صفحه او را اسکن کنید</string>
-    <string name="radar_qr_invalid">کد QR متعلق به SimpleShare نیست</string>
+    <string name="radar_qr_invalid">این کد QR قابل پشتیبانی نیست</string>
     <string name="radar_camera_permission_needed">برای اسکن کد QR، دسترسی به دوربین لازم است</string>
     <string name="radar_qr_nearby_found">%1$d دستگاه نزدیک یافت شد — مشاهده لیست</string>
 
@@ -338,4 +338,5 @@
     <string name="bridge_remote_files_found">%1$d فایل آماده دریافت شناسایی شد</string>
     <string name="bridge_remote_endpoint_ready">متصل به %1$s — آماده ارسال فایل</string>
     <string name="bridge_download_single_done">فایل «%1$s» دریافت و ذخیره شد</string>
+    <string name="bridge_proprietary_mode_notice">به هات‌اسپات %2$s برای %1$s متصل شد. این حالت رمزگذاری‌شده اختصاصی است؛ در گوشی مقابل «ارسال وب / مرورگر» یا «FTP (پورت 2121)» را فعال کنید یا از ارسال با بلوتوث / برنامه استفاده نمایید.</string>
 </resources>

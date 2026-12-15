@@ -115,7 +115,7 @@ object NfcTransferManager {
                 ?.mapNotNull { it as? NdefMessage }
                 ?.toTypedArray()
         }
-        val firstMsg = rawMsgs?.firstOrNull() as? NdefMessage
+        val firstMsg = rawMsgs?.firstOrNull()
         if (firstMsg != null) {
             return parseNdefMessage(firstMsg)
         }

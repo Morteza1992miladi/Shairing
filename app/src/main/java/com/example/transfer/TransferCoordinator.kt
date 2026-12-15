@@ -14,6 +14,7 @@ import com.example.model.SimpleShareQrPayload
 import com.example.model.TransferProgressState
 import com.example.model.TransferRole
 import com.example.model.WireHandshake
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -211,6 +212,9 @@ class TransferCoordinator(
         _statusError.value = null
         _phase.value = ConnectionPhase.DISCOVERING
         lanNsdManager.stopAdvertising()
+        if (!isConnected()) {
+            wifiDirectManager.clearIdleGroup()
+        }
         wifiDirectManager.startDiscovery()
         lanNsdManager.startDiscovery()
         startServerListeners()
@@ -395,10 +399,15 @@ class TransferCoordinator(
                             }
                         )
                     }
+                } catch (e: CancellationException) {
+                    TransferForegroundService.stop(context)
+                    throw e
                 } catch (e: TransferCancelledException) {
                     TransferForegroundService.stop(context)
+                    powerLock.release()
+                    closeActiveSockets()
+                    refreshDiscovery()
                     _statusError.value = e.message
-                    _phase.value = ConnectionPhase.CONNECTED
                 } catch (e: Exception) {
                     TransferForegroundService.stop(context)
                     _statusError.value = e.message ?: lctx().getString(R.string.err_send_failed)
@@ -436,6 +445,7 @@ class TransferCoordinator(
         wifiDirectManager.disconnect()
         powerLock.release()
         TransferForegroundService.stop(context)
+        _statusError.value = null
         _connectedPeerName.value = null
         _phase.value = if (_role.value == TransferRole.RECEIVER) {
             ConnectionPhase.ADVERTISING
@@ -770,11 +780,17 @@ class TransferCoordinator(
                 if (_phase.value != ConnectionPhase.TRANSFERRING && _phase.value != ConnectionPhase.COMPLETED) {
                     refreshDiscovery()
                 }
-            } catch (e: TransferCancelledException) {
+            } catch (e: CancellationException) {
                 powerLock.release()
                 TransferForegroundService.stop(context)
+                throw e
+            } catch (e: TransferCancelledException) {
+                receiveCoordinator.discardAllActiveSlices()
+                powerLock.release()
+                TransferForegroundService.stop(context)
+                closeActiveSockets()
+                refreshDiscovery()
                 _statusError.value = e.message
-                _phase.value = ConnectionPhase.CONNECTED
             } catch (e: Exception) {
                 receiveCoordinator.discardAllActiveSlices()
                 powerLock.release()

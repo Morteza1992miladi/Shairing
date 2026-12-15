@@ -640,9 +640,30 @@ object FileStorageHelper {
         }
 
         return runCatching {
-            val uri = Uri.parse(uriString)
+            val parsed = Uri.parse(uriString)
+            val viewUri = if (parsed.scheme.equals("file", ignoreCase = true)) {
+                val srcFile = parsed.path?.let { File(it) }
+                if (srcFile != null && srcFile.exists()) {
+                    runCatching {
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", srcFile)
+                    }.getOrElse {
+                        val shareDir = File(context.cacheDir, "shared_apks").apply { if (!exists()) mkdirs() }
+                        val cachedCopy = File(shareDir, sanitizeFileName(srcFile.name))
+                        if (!cachedCopy.exists() || cachedCopy.length() != srcFile.length()) {
+                            srcFile.inputStream().use { input ->
+                                cachedCopy.outputStream().use { output -> input.copyTo(output) }
+                            }
+                        }
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cachedCopy)
+                    }
+                } else {
+                    parsed
+                }
+            } else {
+                parsed
+            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mimeType.ifBlank { "*/*" })
+                setDataAndType(viewUri, mimeType.ifBlank { "*/*" })
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

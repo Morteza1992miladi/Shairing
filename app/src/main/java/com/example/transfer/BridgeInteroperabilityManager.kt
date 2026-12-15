@@ -229,7 +229,11 @@ object BridgeInteroperabilityManager {
                 if (uri.scheme.equals("file", ignoreCase = true)) {
                     val src = uri.path?.let { File(it) } ?: return@runCatching null
                     val shareDir = File(context.cacheDir, "shared_apks").apply { if (!exists()) mkdirs() }
-                    val cachedCopy = File(shareDir, src.name)
+                    val safeName = item.name
+                        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                        .trim()
+                        .ifBlank { src.name }
+                    val cachedCopy = File(shareDir, safeName)
                     if (!cachedCopy.exists() || cachedCopy.length() != src.length()) {
                         src.inputStream().use { input ->
                             cachedCopy.outputStream().use { out -> input.copyTo(out) }
@@ -275,15 +279,25 @@ object BridgeInteroperabilityManager {
             .setNetworkSpecifier(specBuilder.build())
             .build()
 
+        val handled = java.util.concurrent.atomic.AtomicBoolean(false)
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
                 runCatching { cm.bindProcessToNetwork(network) }
-                val gw = discoverGatewayCandidates(context).firstOrNull()
-                onResult(true, gw)
+                if (handled.compareAndSet(false, true)) {
+                    val gw = discoverGatewayCandidates(context).firstOrNull()
+                    onResult(true, gw)
+                }
             }
 
             override fun onUnavailable() {
-                onResult(false, null)
+                activeWifiCallback = null
+                if (handled.compareAndSet(false, true)) {
+                    onResult(false, null)
+                }
+            }
+
+            override fun onLost(network: android.net.Network) {
+                runCatching { cm.bindProcessToNetwork(null) }
             }
         }
         activeWifiCallback = callback
@@ -291,7 +305,9 @@ object BridgeInteroperabilityManager {
             cm.requestNetwork(request, callback, 20_000)
         }.onFailure {
             activeWifiCallback = null
-            onResult(false, null)
+            if (handled.compareAndSet(false, true)) {
+                onResult(false, null)
+            }
         }
     }
 

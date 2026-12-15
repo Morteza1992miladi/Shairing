@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiFind
@@ -123,7 +123,8 @@ fun BridgeTransferDialog(
     syncStatus: String?,
     isSyncing: Boolean,
     backgroundPhotoPath: String?,
-    onStartSession: (Boolean, String) -> Unit,
+    initialQrText: String? = null,
+    onStartSession: (Boolean, String, String?) -> Unit,
     onStopSession: () -> Unit,
     onRefreshRadios: () -> Unit,
     onRefreshPeers: () -> Unit,
@@ -143,8 +144,8 @@ fun BridgeTransferDialog(
     var showQrScanner by remember { mutableStateOf(false) }
     var manualEndpointText by remember { mutableStateOf("192.168.43.1") }
 
-    DisposableEffect(target, isSending) {
-        onStartSession(isSending, target.displayName)
+    DisposableEffect(target, isSending, initialQrText) {
+        onStartSession(isSending, target.displayName, initialQrText)
         onDispose {
             onStopSession()
         }
@@ -682,7 +683,7 @@ fun BridgeTransferDialog(
                                                     .heightIn(min = 48.dp)
                                                     .testTag("bridge_direct_sync_send_btn")
                                             ) {
-                                                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(stringResource(R.string.bridge_direct_sync_send, target.displayName))
                                             }

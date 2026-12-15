@@ -322,4 +322,5 @@
     <string name="bridge_remote_files_found">%1$d files ready to download</string>
     <string name="bridge_remote_endpoint_ready">Connected to %1$s — ready to send files</string>
     <string name="bridge_download_single_done">Downloaded &amp; saved %1$s</string>
+    <string name="bridge_proprietary_mode_notice">Connected to %1$s hotspot (%2$s). This session uses ShareMe/SHAREit proprietary socket mode; enable Web Share or FTP (port 2121) on the peer device, or send via Bluetooth / external app.</string>
 </resources>

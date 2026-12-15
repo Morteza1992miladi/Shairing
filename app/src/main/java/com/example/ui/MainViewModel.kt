@@ -237,7 +237,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _bridgeBluetoothPeers.value = BridgeInteroperabilityManager.inspectBondedBluetoothNames(appContext)
     }
 
-    fun startBridgeSession(sendingMode: Boolean, peerLabel: String) {
+    fun startBridgeSession(sendingMode: Boolean, peerLabel: String, initialQrText: String? = null) {
         activeBridgePeerLabel = peerLabel
         _bridgeRemoteUrl.value = null
         _bridgeRemoteFiles.value = emptyList()
@@ -259,6 +259,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         coordinator.lanNsdManager.startDiscovery()
+        if (!initialQrText.isNullOrBlank()) {
+            handleBridgeQrScanned(initialQrText, sendingMode)
+        }
     }
 
     fun refreshBridgePeers(sendingMode: Boolean) {
@@ -302,42 +305,73 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             is ExternalQrParseResult.WifiCredentials -> {
+                parsed.peerName?.takeIf { it.isNotBlank() }?.let { peer ->
+                    activeBridgePeerLabel = peer
+                }
                 if (parsed.password.isNotBlank()) {
                     BridgeInteroperabilityManager.copyToClipboard(appContext, "Wi-Fi", parsed.password)
                 }
                 _bridgeSyncStatus.value = lctx.getString(R.string.bridge_joining_hotspot, parsed.ssid)
                 _bridgeIsSyncing.value = true
-                BridgeInteroperabilityManager.connectToHotspotWifi(
-                    context = appContext,
-                    ssid = parsed.ssid,
-                    password = parsed.password
-                ) { connected, gatewayIp ->
-                    viewModelScope.launch {
-                        if (!connected) {
-                            _bridgeIsSyncing.value = false
-                            _bridgeSyncStatus.value = lctx.getString(
-                                R.string.bridge_wifi_password_copied,
-                                parsed.password.ifBlank { parsed.ssid }
-                            )
-                            return@launch
-                        }
-                        val directUrl = parsed.url ?: parsed.hostIp?.let { ip ->
-                            val port = parsed.port ?: LocalHttpBridgeServer.DEFAULT_PORT
-                            "http://$ip:$port"
-                        } ?: gatewayIp?.let { BridgeHttpClient.probeBridgeEndpoint(it) }
-                        ?: BridgeInteroperabilityManager.discoverGatewayCandidates(appContext)
-                            .firstNotNullOfOrNull { BridgeHttpClient.probeBridgeEndpoint(it) }
 
-                        if (directUrl != null) {
-                            _bridgeRemoteUrl.value = directUrl
-                            if (sendingMode && queuedFiles.value.isNotEmpty()) {
-                                sendQueuedViaBridgeHttp(directUrl)
-                            } else {
-                                probeRemoteBridgeUrl(directUrl)
-                            }
+                viewModelScope.launch {
+                    // Check first if peer is already reachable on the current LAN/hotspot
+                    val alreadyReachable = parsed.url ?: parsed.hostIp?.let { ip ->
+                        BridgeHttpClient.probeBridgeEndpoint(ip, parsed.port)
+                    }
+                    if (alreadyReachable != null) {
+                        _bridgeRemoteUrl.value = alreadyReachable
+                        if (sendingMode && queuedFiles.value.isNotEmpty()) {
+                            sendQueuedViaBridgeHttp(alreadyReachable)
                         } else {
-                            _bridgeIsSyncing.value = false
-                            _bridgeSyncStatus.value = lctx.getString(R.string.bridge_hotspot_connected_no_server)
+                            probeRemoteBridgeUrl(alreadyReachable)
+                        }
+                        return@launch
+                    }
+
+                    BridgeInteroperabilityManager.connectToHotspotWifi(
+                        context = appContext,
+                        ssid = parsed.ssid,
+                        password = parsed.password
+                    ) { connected, gatewayIp ->
+                        viewModelScope.launch {
+                            if (!connected) {
+                                _bridgeIsSyncing.value = false
+                                _bridgeSyncStatus.value = lctx.getString(
+                                    R.string.bridge_wifi_password_copied,
+                                    parsed.password.ifBlank { parsed.ssid }
+                                )
+                                return@launch
+                            }
+                            val directUrl = parsed.url
+                                ?: parsed.hostIp?.let { ip -> BridgeHttpClient.probeBridgeEndpoint(ip, parsed.port) }
+                                ?: gatewayIp?.let { BridgeHttpClient.probeBridgeEndpoint(it) }
+                                ?: BridgeInteroperabilityManager.discoverGatewayCandidates(appContext)
+                                    .firstNotNullOfOrNull { BridgeHttpClient.probeBridgeEndpoint(it) }
+
+                            if (directUrl != null) {
+                                _bridgeRemoteUrl.value = directUrl
+                                if (sendingMode && queuedFiles.value.isNotEmpty()) {
+                                    sendQueuedViaBridgeHttp(directUrl)
+                                } else {
+                                    probeRemoteBridgeUrl(directUrl)
+                                }
+                            } else {
+                                val proprietaryHost = parsed.hostIp ?: gatewayIp.orEmpty()
+                                val proprietaryPort = parsed.port
+                                val isProprietarySocket = (proprietaryPort == 8181 || proprietaryPort == 55283) &&
+                                    (proprietaryHost.isBlank() || BridgeHttpClient.isTcpPortOpen(proprietaryHost, proprietaryPort))
+                                _bridgeIsSyncing.value = false
+                                _bridgeSyncStatus.value = if (isProprietarySocket) {
+                                    lctx.getString(
+                                        R.string.bridge_proprietary_mode_notice,
+                                        parsed.peerName?.takeIf { it.isNotBlank() } ?: activeBridgePeerLabel,
+                                        parsed.ssid
+                                    )
+                                } else {
+                                    lctx.getString(R.string.bridge_hotspot_connected_no_server)
+                                }
+                            }
                         }
                     }
                 }
@@ -701,16 +735,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is ExternalQrParseResult.SimpleSharePair -> {
                 coordinator.connectByQrCode(rawQrText)
             }
-            is ExternalQrParseResult.WifiCredentials,
+            is ExternalQrParseResult.WifiCredentials -> {
+                val target = parsed.detectedTarget
+                    ?: QrConnectionHelper.detectBridgeTarget(rawQrText, parsed.ssid, parsed.peerName, parsed.url)
+                    ?: com.example.model.ExternalBridgeTarget.SHAREME
+                _pendingBridgeQrAutoOpen.value = target to rawQrText
+            }
             is ExternalQrParseResult.WebUrl -> {
-                val target = if (rawQrText.contains("midrop", ignoreCase = true) ||
-                    rawQrText.contains("shareme", ignoreCase = true) ||
-                    rawQrText.contains("MiShare", ignoreCase = true)
-                ) {
-                    com.example.model.ExternalBridgeTarget.SHAREME
-                } else {
-                    com.example.model.ExternalBridgeTarget.SHAREIT
-                }
+                val target = parsed.detectedTarget
+                    ?: QrConnectionHelper.detectBridgeTarget(rawQrText, parsed.url, parsed.peerName)
+                    ?: com.example.model.ExternalBridgeTarget.SHAREIT
                 _pendingBridgeQrAutoOpen.value = target to rawQrText
             }
             ExternalQrParseResult.Unsupported -> {

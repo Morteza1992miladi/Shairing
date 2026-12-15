@@ -259,7 +259,8 @@ enum class ExternalBridgeTarget(
 
 data class BridgeSessionRequest(
     val target: ExternalBridgeTarget,
-    val isSending: Boolean
+    val isSending: Boolean,
+    val initialQrText: String? = null
 )
 
 @Serializable
@@ -278,8 +279,14 @@ sealed interface ExternalQrParseResult {
         val security: String = "WPA",
         val url: String? = null,
         val hostIp: String? = null,
-        val port: Int? = null
+        val port: Int? = null,
+        val peerName: String? = null,
+        val detectedTarget: ExternalBridgeTarget? = null
     ) : ExternalQrParseResult
-    data class WebUrl(val url: String) : ExternalQrParseResult
+    data class WebUrl(
+        val url: String,
+        val peerName: String? = null,
+        val detectedTarget: ExternalBridgeTarget? = null
+    ) : ExternalQrParseResult
     data object Unsupported : ExternalQrParseResult
 }

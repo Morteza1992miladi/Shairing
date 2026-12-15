@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
@@ -1144,7 +1144,7 @@ private fun ConnectedReadyCard(
                         .height(52.dp)
                         .testTag("connected_send_now_button")
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.radar_send_now, queuedFiles.size))
                 }
@@ -1233,7 +1233,7 @@ private fun LiveTransferCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (progress.isSending) Icons.Rounded.Send else Icons.Rounded.Download,
+                        imageVector = if (progress.isSending) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.Download,
                         contentDescription = null,
                         tint = accent
                     )
@@ -1751,7 +1751,7 @@ private fun TransferCompletedCard(
                         .height(48.dp)
                         .testTag("completed_send_queued_button")
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.radar_send_now, queuedFiles.size))
                 }

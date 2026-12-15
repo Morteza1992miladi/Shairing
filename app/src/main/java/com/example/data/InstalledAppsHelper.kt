@@ -55,7 +55,7 @@ object InstalledAppsHelper {
             val sizeBytes = apkFile.length()
             if (sizeBytes <= 0L) continue
 
-            val label = runCatching { appInfo.loadLabel(pm)?.toString() }.getOrNull()
+            val label = runCatching { appInfo.loadLabel(pm).toString() }.getOrNull()
                 ?.takeIf { it.isNotBlank() } ?: pkg
             val version = runCatching {
                 @Suppress("DEPRECATION")

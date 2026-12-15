@@ -348,6 +348,17 @@ class WifiDirectManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
+    fun clearIdleGroup() {
+        if (_connectionInfo.value?.groupFormed == true) return
+        val mgr = manager ?: return
+        val ch = channel ?: return
+        runCatching { mgr.removeGroup(ch, null) }
+        _p2pGroupNetworkName.value = null
+        _p2pGroupPassphrase.value = null
+        _p2pGroupOwnerIp.value = null
+    }
+
+    @SuppressLint("MissingPermission")
     private fun requestPeers() {
         if (!hasRequiredPermission() || manager == null || channel == null) return
         manager.requestPeers(channel) { peerList ->

@@ -321,4 +321,69 @@ class ExampleUnitTest {
         assertEquals("movie.mp4", entries[1].name)
         assertEquals("http://192.168.43.1:8991/files/movie.mp4", entries[1].url)
     }
+
+    @Test
+    fun `xiaomi shareme base64 json qr and escaped wifi qr decode accurately`() {
+        fun b64(text: String): String = java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
+
+        val apInner = """{"ss":"AndroidShare_8514","pd":"urijyie2f5vmkcr","ip":"10.159.194.94","pt":8181}"""
+        val btInner = """{"ad":"FC:02:96:08:0D:97","5g":1,"p2":1}"""
+        val outerJson = """{"nm":"Xiaomi 11T Pro","id":"-837334482","ic":1,"ap":"${b64(apInner)}","bt":"${b64(btInner)}","sa":1,"rq":0,"vs":34805}"""
+        val rawShareMeQr = b64(outerJson)
+
+        val decoded = QrConnectionHelper.decodeExternalQr(rawShareMeQr)
+        assertTrue(decoded is com.example.model.ExternalQrParseResult.WifiCredentials)
+        val creds = decoded as com.example.model.ExternalQrParseResult.WifiCredentials
+        assertEquals("AndroidShare_8514", creds.ssid)
+        assertEquals("urijyie2f5vmkcr", creds.password)
+        assertEquals("10.159.194.94", creds.hostIp)
+        assertEquals(8181, creds.port)
+        assertNull(creds.url)
+        assertEquals("Xiaomi 11T Pro", creds.peerName)
+        assertEquals(com.example.model.ExternalBridgeTarget.SHAREME, creds.detectedTarget)
+
+        val escapedWifi = QrConnectionHelper.decodeExternalQr("""WIFI:T:WPA;S:AndroidShare\;Home;P:p\@ss\\123;;""")
+        assertTrue(escapedWifi is com.example.model.ExternalQrParseResult.WifiCredentials)
+        val escapedCreds = escapedWifi as com.example.model.ExternalQrParseResult.WifiCredentials
+        assertEquals("AndroidShare;Home", escapedCreds.ssid)
+        assertEquals("p@ss\\123", escapedCreds.password)
+        assertEquals(com.example.model.ExternalBridgeTarget.SHAREME, escapedCreds.detectedTarget)
+
+        assertEquals(
+            com.example.model.ExternalBridgeTarget.SHAREME,
+            QrConnectionHelper.detectBridgeTarget("AndroidShare_8514", "Xiaomi 11T Pro")
+        )
+        assertEquals(
+            com.example.model.ExternalBridgeTarget.SHAREIT,
+            QrConnectionHelper.detectBridgeTarget("http://192.168.43.1:2999")
+        )
+    }
+
+    @Test
+    fun `bridge http client parses unix dos and nlst ftp list entries`() {
+        val unixFile = com.example.transfer.BridgeHttpClient.parseFtpListLine(
+            "-rw-r--r-- 1 owner group 4096 Dec 14 10:20 vacation photo.jpg"
+        )
+        assertEquals("vacation photo.jpg" to 4096L, unixFile)
+
+        assertNull(
+            com.example.transfer.BridgeHttpClient.parseFtpListLine(
+                "drwxr-xr-x 2 owner group 4096 Dec 14 10:20 DCIM"
+            )
+        )
+
+        val dosFile = com.example.transfer.BridgeHttpClient.parseFtpListLine(
+            "12-14-26  10:20AM       12345 report.pdf"
+        )
+        assertEquals("report.pdf" to 12345L, dosFile)
+
+        assertNull(
+            com.example.transfer.BridgeHttpClient.parseFtpListLine(
+                "12-14-26  10:20AM       <DIR>          Movies"
+            )
+        )
+
+        val nlstFile = com.example.transfer.BridgeHttpClient.parseFtpListLine("clip.mp4")
+        assertEquals("clip.mp4" to 0L, nlstFile)
+    }
 }

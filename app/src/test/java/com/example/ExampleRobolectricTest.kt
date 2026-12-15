@@ -385,6 +385,153 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `ftp bridge client lists downloads and uploads via passive ftp and ignores raw sockets`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val srcDir = File(context.cacheDir, "ftp_src").apply { mkdirs() }
+        val uploadPayload = "FTP_UPLOAD_TEST_12345".toByteArray(Charsets.UTF_8)
+        val uploadFile = File(srcDir, "up_note.txt").apply { writeBytes(uploadPayload) }
+        val downloadPayload = "FTP_DOWNLOAD_DATA_67890".toByteArray(Charsets.UTF_8)
+
+        val uploadItem = SelectedFileItem(
+            id = "ftp-1",
+            uri = Uri.fromFile(uploadFile),
+            name = "up_note.txt",
+            sizeBytes = uploadPayload.size.toLong(),
+            mimeType = "text/plain",
+            category = FileCategory.DOCUMENT
+        )
+
+        // 1. Raw proprietary TCP port (neither HTTP nor FTP) should NOT be treated as HTTP bridge
+        ServerSocket(0).use { rawServer ->
+            val rawJob = launch(Dispatchers.IO) {
+                runCatching {
+                    rawServer.accept().use { s ->
+                        s.getInputStream().read()
+                    }
+                }
+            }
+            val probedRaw = BridgeHttpClient.probeBridgeEndpoint("127.0.0.1", rawServer.localPort)
+            org.junit.Assert.assertNotEquals("http://127.0.0.1:${rawServer.localPort}", probedRaw)
+            assertTrue(BridgeHttpClient.isTcpPortOpen("127.0.0.1", rawServer.localPort))
+            rawJob.cancel()
+        }
+
+        // 2. Embedded mini passive FTP server for list/download/upload verification
+        var capturedUploadBytes: ByteArray? = null
+        ServerSocket(0).use { ctrlServer ->
+            val ftpPort = ctrlServer.localPort
+            val serverJob = launch(Dispatchers.IO) {
+                while (!ctrlServer.isClosed) {
+                    val client = runCatching { ctrlServer.accept() }.getOrNull() ?: break
+                    launch(Dispatchers.IO) {
+                        client.use { c ->
+                            val reader = c.getInputStream().bufferedReader(Charsets.UTF_8)
+                            val writer = java.io.PrintWriter(java.io.OutputStreamWriter(c.getOutputStream(), Charsets.UTF_8), true)
+                            writer.print("220 MiniFTP Ready\r\n")
+                            writer.flush()
+                            var dataServer: ServerSocket? = null
+                            try {
+                                while (true) {
+                                    val line = reader.readLine() ?: break
+                                    val cmd = line.uppercase()
+                                    when {
+                                        cmd.startsWith("OPTS") -> writer.print("200 OK\r\n")
+                                        cmd.startsWith("USER") -> writer.print("331 Password ok\r\n")
+                                        cmd.startsWith("PASS") -> writer.print("230 Logged in\r\n")
+                                        cmd.startsWith("TYPE") -> writer.print("200 Type I\r\n")
+                                        cmd.startsWith("CWD") -> writer.print("250 Directory changed\r\n")
+                                        cmd.startsWith("PASV") -> {
+                                            dataServer?.close()
+                                            val ds = ServerSocket(0)
+                                            dataServer = ds
+                                            val dp = ds.localPort
+                                            writer.print("227 Entering Passive Mode (127,0,0,1,${dp shr 8},${dp and 0xFF})\r\n")
+                                        }
+                                        cmd.startsWith("LIST") -> {
+                                            val ds = dataServer
+                                            if (ds != null) {
+                                                writer.print("150 Opening data connection\r\n")
+                                                writer.flush()
+                                                ds.accept().use { d ->
+                                                    d.getOutputStream().write("-rw-r--r-- 1 user group ${downloadPayload.size} Dec 14 10:00 remote_hello.txt\r\n".toByteArray(Charsets.UTF_8))
+                                                    d.getOutputStream().flush()
+                                                }
+                                                ds.close()
+                                                dataServer = null
+                                                writer.print("226 Transfer complete\r\n")
+                                            }
+                                        }
+                                        cmd.startsWith("RETR") -> {
+                                            val ds = dataServer
+                                            if (ds != null) {
+                                                writer.print("150 Opening binary data connection\r\n")
+                                                writer.flush()
+                                                ds.accept().use { d ->
+                                                    d.getOutputStream().write(downloadPayload)
+                                                    d.getOutputStream().flush()
+                                                }
+                                                ds.close()
+                                                dataServer = null
+                                                writer.print("226 Transfer complete\r\n")
+                                            }
+                                        }
+                                        cmd.startsWith("STOR") -> {
+                                            val ds = dataServer
+                                            if (ds != null) {
+                                                writer.print("150 Ready to receive\r\n")
+                                                writer.flush()
+                                                ds.accept().use { d ->
+                                                    capturedUploadBytes = d.getInputStream().readBytes()
+                                                }
+                                                ds.close()
+                                                dataServer = null
+                                                writer.print("226 Transfer complete\r\n")
+                                            }
+                                        }
+                                        cmd.startsWith("QUIT") -> {
+                                            writer.print("221 Goodbye\r\n")
+                                            writer.flush()
+                                            break
+                                        }
+                                        else -> writer.print("200 OK\r\n")
+                                    }
+                                    writer.flush()
+                                }
+                            } finally {
+                                runCatching { dataServer?.close() }
+                            }
+                        }
+                    }
+                }
+            }
+
+            try {
+                val ftpUrl = "ftp://127.0.0.1:$ftpPort"
+                assertEquals(ftpUrl, BridgeHttpClient.probeBridgeEndpoint("127.0.0.1", ftpPort))
+                val entries = BridgeHttpClient.probeAndListRemoteFiles(ftpUrl)
+                assertEquals(1, entries.size)
+                assertEquals("remote_hello.txt", entries[0].name)
+
+                val dlRecord = BridgeHttpClient.downloadRemoteFile(
+                    context = context,
+                    entry = entries[0],
+                    storageConfig = StorageFolderConfig(folderName = "FtpTest"),
+                    peerLabel = "ShareMe"
+                )
+                assertNotNull(dlRecord)
+                val savedBytes = FileStorageHelper.openInputStream(context, Uri.parse(dlRecord!!.savedUriString))!!.use { it.readBytes() }
+                assertArrayEquals(downloadPayload, savedBytes)
+
+                val upCount = BridgeHttpClient.uploadFilesToRemoteHttp(context, ftpUrl, listOf(uploadItem))
+                assertEquals(1, upCount)
+                assertArrayEquals(uploadPayload, capturedUploadBytes)
+            } finally {
+                serverJob.cancel()
+            }
+        }
+    }
+
+    @Test
     fun `MainActivity opens and navigating to Radar activates discovery ready state`() {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_radar").assertIsDisplayed().performClick()

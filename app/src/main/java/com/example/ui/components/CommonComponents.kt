@@ -23,12 +23,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Smartphone
@@ -205,7 +205,7 @@ fun categoryStyle(category: FileCategory): Pair<ImageVector, Color> {
         FileCategory.DOCUMENT -> Icons.Rounded.Description to EmeraldSurge
         FileCategory.ARCHIVE -> Icons.Rounded.Archive to AmberWarm
         FileCategory.APP -> Icons.Rounded.Android to EmeraldSurge
-        FileCategory.OTHER -> Icons.Rounded.InsertDriveFile to Color(0xFF60A5FA)
+        FileCategory.OTHER -> Icons.AutoMirrored.Rounded.InsertDriveFile to Color(0xFF60A5FA)
     }
 }
 

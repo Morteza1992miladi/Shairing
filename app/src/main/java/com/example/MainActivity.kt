@@ -229,8 +229,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
         val pending = pendingBridgeQrAutoOpen ?: return@LaunchedEffect
         val (target, rawQr) = pending
         val sending = role == com.example.model.TransferRole.SENDER || queuedFiles.isNotEmpty()
-        activeBridgeSession = BridgeSessionRequest(target, sending)
-        viewModel.handleBridgeQrScanned(rawQr, sending)
+        activeBridgeSession = BridgeSessionRequest(target, sending, initialQrText = rawQr)
         viewModel.consumePendingBridgeQrAutoOpen()
     }
 
@@ -472,6 +471,7 @@ private fun ShetabFileApp(viewModel: MainViewModel) {
             syncStatus = bridgeSyncStatus,
             isSyncing = bridgeIsSyncing,
             backgroundPhotoPath = backgroundPhotoPath,
+            initialQrText = req.initialQrText,
             onStartSession = viewModel::startBridgeSession,
             onStopSession = viewModel::stopBridgeSession,
             onRefreshRadios = viewModel::refreshBridgeRadioState,
